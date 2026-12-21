@@ -1,7 +1,10 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=require('playwright');
 (async()=>{const browser=await chromium.launch({headless:true});try{
- const page=await browser.newPage();await page.setContent('<main id="host"></main>');
+ const page=await browser.newPage();
+ await page.route('**/*',route=>route.request().url()==='https://fixture.solar-clean-testes-crm.pages.dev/'?route.fulfill({contentType:'text/html',body:'<main id="host"></main>'}):route.abort());
+ await page.goto('https://fixture.solar-clean-testes-crm.pages.dev/');
+ assert.equal(await page.evaluate(()=>isSecureContext&&typeof crypto.randomUUID==='function'),true,'Fixture must provide secure-context UUIDs');
  for(const name of ['partner-requests.js','partner-requests-ui.js'])await page.addScriptTag({path:path.resolve('lib',name)});
  await page.evaluate(()=>{
   const id='00000000-0000-4000-8000-000000000002',rid='00000000-0000-4000-8000-000000000040';
@@ -20,7 +23,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
  const field=k=>page.locator('[data-field="'+k+'"]'),action=k=>page.locator('[data-action="'+k+'"]'),status=page.locator('[data-section="status"]');
  await field('name').fill('Fictício');await field('city').fill('Canoas');await field('address').fill('Endereço fictício');await field('plates').fill('10');await field('start').fill('2027-01-10');await field('end').fill('2027-01-12');
  await action('options').click();await page.getByRole('button',{name:'10/01/2027 · 10:30 · 60 min'}).click();
- await action('send').click();await action('retry').waitFor({state:'visible'});assert.ok(await field('name').isDisabled());
+ await action('send').click();try{await action('retry').waitFor({state:'visible',timeout:5000});}catch(e){throw Error('Retry not visible; status: '+await status.textContent());}assert.ok(await field('name').isDisabled());
  await action('retry').click();await page.waitForFunction(()=>document.querySelector('[data-section=status]').textContent.includes('Solicitação registrada'));
  const calls=await page.evaluate(()=>window.calls.filter(c=>c.url.endsWith('enviar')));assert.equal(calls.length,2);assert.deepEqual(calls[0].body,calls[1].body);
  await action('list').click();await page.getByText('CLIENTE FICTÍCIO · YES').waitFor();assert.equal(await page.getByRole('button',{name:'Recusar solicitação'}).count(),0);
