@@ -41,6 +41,7 @@ jobs:
           node tests/contact-export.test.cjs
           node tests/smart-schedule.test.cjs
           node tests/partner-requests.test.cjs
+          node tests/partner-requests-integration.test.cjs
           node tests/duration-rules.test.cjs
           node tests/route-assistant.test.mjs
           node tests/crm-whatsapp.test.cjs
@@ -98,7 +99,7 @@ jobs:
           cp lib/scoped-local-runtime.js lib/account-draft-vault.js lib/account-draft-session.js lib/form-draft-adapter.js lib/draft-save-lock.js homologacao/lib/
           cp lib/field-agenda-api.js lib/field-agenda-ui.js homologacao/lib/
           cp lib/imported-clients-crm.js lib/client-history-batch.js lib/scoped-vistoria-store.js lib/scoped-vistoria-migration-ui.js homologacao/lib/
-          cp lib/legacy-local-review.js lib/legacy-local-review-ui.js lib/operational-access.js lib/operational-access-ui.js lib/field-inspection-api.js lib/field-inspection-ui.js lib/contact-export-ui.js lib/smart-schedule.js lib/smart-schedule-ui.js homologacao/lib/
+          cp lib/legacy-local-review.js lib/legacy-local-review-ui.js lib/operational-access.js lib/operational-access-ui.js lib/field-inspection-api.js lib/field-inspection-ui.js lib/contact-export-ui.js lib/smart-schedule.js lib/smart-schedule-ui.js lib/partner-requests.js lib/partner-requests-ui.js lib/partner-requests-integration.js homologacao/lib/
           for file in logo.png icon-192.svg icon-512.svg; do
             if [ -f "$file" ]; then cp "$file" homologacao/; fi
           done

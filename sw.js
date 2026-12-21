@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-clean-staging-20261221-maps-demo55";
+const CACHE_NAME = "solar-clean-staging-20261221-partner-dormant56";
 
 const FILES_TO_CACHE = [
   "./",
@@ -8,6 +8,9 @@ const FILES_TO_CACHE = [
   "./lib/contact-export-ui.js",
   "./lib/smart-schedule.js",
   "./lib/smart-schedule-ui.js",
+  "./lib/partner-requests.js",
+  "./lib/partner-requests-ui.js",
+  "./lib/partner-requests-integration.js",
   "./lib/settlement-browser.js",
   "./lib/settlement-ui.js",
   "./lib/field-agenda-api.js",
