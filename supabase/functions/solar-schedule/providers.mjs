@@ -23,6 +23,25 @@ export function googleAdapter(key,request=fetch){
  }
  };
 }
+// Free Google demo key: only fixed public municipal buildings, never client/agenda data.
+const DEMO_POINTS=Object.freeze(['Praça Montevidéu, 10, Porto Alegre, RS, Brasil','Avenida Borges de Medeiros, 2244, Porto Alegre, RS, Brasil']);
+export async function googlePublicDemo(key,request=fetch){
+ if(!key)throw Error('Chave de demonstração ausente');
+ async function geocode(address){
+  const url=new URL('https://geocode.googleapis.com/v4/geocode/address/'+encodeURIComponent(address));
+  url.searchParams.set('languageCode','pt-BR');url.searchParams.set('regionCode','BR');
+  const data=await ok(await request(url,{...timeout(),headers:{'X-Goog-Api-Key':key,'X-Goog-FieldMask':'results.location,results.addressComponents,results.granularity'},cache:'no-store'}));
+  if(!Array.isArray(data.results)||data.results.length!==1)throw Error('Endereço público de teste não identificado');
+  const row=data.results[0],p=row.location,components=row.addressComponents||[];
+  if(!['ROOFTOP','RANGE_INTERPOLATED'].includes(row.granularity)||!components.some(x=>x.types?.includes('country')&&x.shortText==='BR')||!components.some(x=>x.types?.includes('administrative_area_level_1')&&x.shortText==='RS')||!components.some(x=>x.types?.some(t=>['locality','administrative_area_level_2'].includes(t))&&[x.longText,x.shortText].some(n=>norm(n)==='porto alegre'))||!Number.isFinite(p?.latitude)||!Number.isFinite(p?.longitude)||Math.abs(p.latitude)>90||Math.abs(p.longitude)>180)throw Error('Geocodificação pública ambígua');
+  return {latitude:p.latitude,longitude:p.longitude};
+ }
+ const a=await geocode(DEMO_POINTS[0]),b=await geocode(DEMO_POINTS[1]);
+ const data=await ok(await request('https://routes.googleapis.com/directions/v2:computeRoutes',{...timeout(),method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'routes.duration,routes.distanceMeters'},body:JSON.stringify({origin:{location:{latLng:a}},destination:{location:{latLng:b}},travelMode:'DRIVE',routingPreference:'TRAFFIC_AWARE',computeAlternativeRoutes:false})}));
+ const r=data.routes?.[0],duration=/^(\d+(?:\.\d+)?)s$/.exec(r?.duration||'');
+ if(data.routes?.length!==1||!duration||!Number.isFinite(r.distanceMeters)||r.distanceMeters<=0||Number(duration[1])<=0)throw Error('Rota pública indisponível');
+ return {mode:'demo_google_maps',origin:'Paço Municipal de Porto Alegre',destination:'Av. Borges de Medeiros, 2244 — Porto Alegre',meters:r.distanceMeters,seconds:Number(duration[1]),geocoded:2};
+}
 // Only derived metrics, no address, names, phone, city, identity, or raw service note.
 export async function explain(options,{key,model,request=fetch}){
  const reasons=allowedReasons(options);if(!key||!model||!reasons.length)return null;
