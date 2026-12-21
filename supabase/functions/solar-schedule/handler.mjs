@@ -1,5 +1,5 @@
 import {PROJECT,parseInput,candidates,fallback,evaluate,validateExplanation} from './engine.mjs';
-import {googleAdapter,explain} from './providers.mjs';
+import {googleAdapter,explain,googlePublicDemo} from './providers.mjs';
 const permittedOrigin=origin=>{try{const u=new URL(origin);return u.protocol==='https:'&&u.port===''&&u.origin===origin&&(u.hostname==='solar-clean-testes-crm.pages.dev'||u.hostname.endsWith('.solar-clean-testes-crm.pages.dev'));}catch{return false;}};
 const err=(message,status=400)=>Object.assign(new Error(message),{status});
 const safe=(r)=>r.ok?r.json():Promise.reject(err('Agenda ou acesso indisponível',r.status===401?401:r.status===403?403:503));
@@ -26,6 +26,15 @@ export function createHandler({env,request=fetch,clock=()=>new Date()}){
    const len=req.headers.get('content-length');if(len&&Number(len)>8000)throw err('Entrada extensa',413);
    const body=await req.text();if(body.length>8000)throw err('Entrada extensa',413);
    let raw;try{raw=JSON.parse(body);}catch{throw err('Entrada inválida');}
+   // Explicit demo action: no agenda or customer addresses are read or transmitted.
+   if(raw?.demo==='public-landmarks'){
+    if(Object.keys(raw).some(k=>!['demo','unit'].includes(k))||raw.unit!=='RS'||!p.units.includes('RS'))throw err('Demonstração restrita à gestão RS',403);
+    const demoKey=env('GOOGLE_MAPS_DEMO_KEY');if(!demoKey)throw err('Chave de demonstração não configurada',503);
+    if(await rpc('sc_consumir_cota_rotas',{p_unidade:'RS'})!==true)throw err('Limite diário de consultas atingido',429);
+    const checkDemo=async()=>{const q=await rpc('sc_acesso_operacional',{});if(q?.actor!==p.actor||q.revision!==p.revision||q.role!==p.role||q.capabilities?.agenda_manage!==true||!q.units?.includes('RS'))throw err('Permissão alterada',403);};
+    const demoRequest=async(url,opts)=>{await checkDemo();return request(url,{...opts,redirect:'error',signal:AbortSignal.timeout(10000),cache:'no-store'});};
+    const result=await googlePublicDemo(demoKey,demoRequest);await checkDemo();return respond(result);
+   }
    const now=clock(),input=parseInput(raw,now);if(!p.units.includes(input.unit))throw err('Unidade não autorizada',403);
    const slots=await pages(rpc,'sc_horarios_livres',{p_unidade:input.unit,p_inicio:input.start,p_fim:input.end,p_duracao:input.duration},'data,hora,duracao_min,margem_min','data.asc,hora.asc',2000);
    const events=await pages(rpc,'sc_rotas_contexto',{p_inicio:input.start,p_fim:input.end,p_unidade:input.unit},'id,cidade,endereco,unidade,data,hora,duracao_min,status','data.asc,hora.asc,id.asc',5000);
