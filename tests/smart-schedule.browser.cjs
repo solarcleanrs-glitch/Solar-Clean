@@ -24,7 +24,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.waitForFunction(()=>SCOperationalAccessUI.current()?.role==='parceiro_horarios');
  await page.locator('#agendaBtn').click();
  assert.equal(await page.locator('#smartManagerFields').isVisible(),false);assert.equal(await page.locator('#smartAssist').isVisible(),false);assert.equal(await page.locator('#smartConfig').isVisible(),false);assert.equal(await page.locator('#fieldAgendaPanel').isVisible(),false);assert.equal(await page.locator('#smartCity').inputValue(),'');assert.equal(await page.locator('#smartDuration').inputValue(),'90');assert.equal(await page.locator('#smartUnit option[value="SC"]').evaluate(o=>o.disabled),true);assert.equal(await page.locator('#crmBtn').isDisabled(),true);
- if(!(await page.locator('#smartSearch').isVisible()))await page.locator('summary').filter({hasText:'Horários livres e agendamento inteligente'}).click();
+ await page.waitForFunction(()=>{const panel=document.getElementById('smartSchedulePanel');return panel?.open&&!panel.hidden&&!document.getElementById('fieldAgendaScreen').classList.contains('hidden');});
  await page.locator('#smartSearch').click();await waitResult('smartResults','10:30');
  assert.deepEqual(errors,[]);console.log('PASS: manager route candidate and separate partner availability-only screen, no stale fields or SC access');
  }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

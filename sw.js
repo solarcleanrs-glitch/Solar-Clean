@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-clean-staging-20261221-correcoes-browser52";
+const CACHE_NAME = "solar-clean-staging-20261221-acesso-parceiros53";
 
 const FILES_TO_CACHE = [
   "./",

@@ -8,6 +8,7 @@ on:
       - homologacao/20261221-rotas-ia
       - homologacao/20261221-duracao-servicos
       - homologacao/20261221-correcoes-browser
+      - homologacao/20261221-acesso-parceiros
   workflow_dispatch:
 permissions:
   contents: read
