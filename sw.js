@@ -1,9 +1,11 @@
-const CACHE_NAME = "solar-clean-staging-20261104-field-inspection47";
+const CACHE_NAME = "solar-clean-staging-20261221-integracao48";
 
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
   "./manifest.json",
+  "./contact-export.js",
+  "./lib/contact-export-ui.js",
   "./lib/settlement-browser.js",
   "./lib/settlement-ui.js",
   "./lib/field-agenda-api.js",

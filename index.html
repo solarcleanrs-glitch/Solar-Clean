@@ -91,7 +91,7 @@ h2{font-size:20px;margin:0 0 12px}.muted{color:var(--muted)}.section{margin-top:
   <div style="flex:1"><h1>Solar Clean</h1><p>Vistorias e relatórios fotovoltaicos</p></div>
   <div id="syncBadge" style="font-size:12px;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:#fff">Somente local</div>
 </header>
-<div id="homologNotice" data-app-release="20261104-field-inspection-47" class="hidden" role="status" style="margin:0 auto;max-width:900px;padding:10px 16px;background:#fff7df;border-bottom:1px solid #e9c85a;font-size:13px;font-weight:650;text-align:center">AMBIENTE DE TESTES — Solar Clean testes crm. Não é o aplicativo de produção.<br><small>Versão candidata: vistoria técnica — 04/11 · revisão 47</small></div>
+<div id="homologNotice" data-app-release="20261221-integracao-48" class="hidden" role="status" style="margin:0 auto;max-width:900px;padding:10px 16px;background:#fff7df;border-bottom:1px solid #e9c85a;font-size:13px;font-weight:650;text-align:center">AMBIENTE DE TESTES — Solar Clean testes crm. Não é o aplicativo de produção.<br><small>Versão candidata: vistoria técnica — 04/11 · revisão 47</small></div>
 
 <main>
 <section id="draftQuarantinePanel" class="card hidden" role="alert"><h2>Rascunho preservado nesta aba</h2><p id="draftQuarantineStatus"></p><p>Mantenha esta página aberta. Confira a conta na outra aba e tente preservar novamente.</p><button id="retryDraftPreservation" type="button">Tentar preservar novamente</button></section>
@@ -339,6 +339,25 @@ h2{font-size:20px;margin:0 0 12px}.muted{color:var(--muted)}.section{margin-top:
       </label>
     </div>
 
+<details class="card section no-print" id="crmConsentPanel" hidden>
+<summary>Autorização para campanhas</summary>
+<button id="crmConsentLoad" type="button" class="section">Carregar contatos</button>
+<label><span>Buscar por nome, cidade ou telefone</span><input id="crmConsentSearch" type="search" disabled></label>
+<label><span>Contato</span><select id="crmConsentContact" disabled><option value="">Selecione um contato</option></select></label>
+<label><span>Origem do registro</span><input id="crmConsentSource" maxlength="200" placeholder="Ex.: confirmação pelo WhatsApp" disabled></label>
+<button id="crmConsentGrant" type="button" class="primary section" disabled>Registrar autorização</button>
+<button id="crmConsentRevoke" type="button" class="section" disabled>Registrar revogação</button>
+<p id="crmConsentStatus" role="status" class="muted"></p>
+</details>
+<details class="card section no-print" id="crmExportPanel" hidden>
+<summary>Exportar contatos para Google Contatos</summary>
+<p class="muted">Somente contatos com autorização registrada. Datas de cadastro não contam como limpeza.</p>
+<div class="grid grid2"><label><span>Unidade</span><select id="crmExportUnit"><option value="">Todas autorizadas</option><option>RS</option><option>SC</option></select></label>
+<label><span>Última limpeza</span><select id="crmExportMonths"><option value="0">Todas, inclusive sem data confirmada</option><option value="6">Mais de 6 meses</option><option value="12">Mais de 12 meses</option></select></label></div>
+<button id="crmExportPreview" type="button" class="section">Conferir contatos</button>
+<button id="crmExportDownload" type="button" class="primary section" disabled>Baixar CSV</button>
+<p id="crmExportStatus" role="status" class="muted"></p>
+</details>
     <div id="crmEditor" class="crm-editor hidden">
       <h3 id="crmEditorTitle">Cliente</h3>
       <div class="grid grid2">
@@ -1392,12 +1411,12 @@ function renderReportPhotos(photos){
 /* ---------- Supabase REST sync ---------- */
 function cloudConfig(){
   const configuredUrl=($('#supabaseUrl').value||'').trim().replace(/\/+$/,'');
-  const stagingSite=location.hostname==='solar-clean-testes-crm.pages.dev'||location.hostname.endsWith('.solar-clean-testes-crm.pages.dev');
+  // Esta candidata é exclusivamente de homologação, inclusive em URLs de preview alternativas.
   const stagingUrl='https://zzphucuiqhzrilrddxnf.supabase.co';
   // Bloqueia conexões acidentais do site de homologação com qualquer projeto de produção.
   // Retorna URL vazia em vez de disparar exceção, para permitir corrigir a configuração.
   return {
-    url:stagingSite && configuredUrl!==stagingUrl?'':configuredUrl,
+    url:configuredUrl===stagingUrl?stagingUrl:'',
     key:($('#supabaseKey').value||'').trim()
   };
 }
@@ -3226,6 +3245,7 @@ let crmMetaCache={};
 let crmEditingKey='';
 let crmRenderGeneration=0,crmOriginGeneration=0;
 function clearScopedCrmView(){
+  window.SCContactExportUI?.clear();
   crmRenderGeneration++;window.__crmClients=[];window.__crmFiltered=[];crmEditingKey='';
   crmMetaCache={};
   crmOriginGeneration++;if($('#crmImportedOrigins')){$('#crmImportedOrigins').replaceChildren();$('#crmImportedOrigins').classList.add('hidden');}
@@ -4375,6 +4395,8 @@ loadCompany(); $('#supabaseUrl').addEventListener('input',updateHomologNotice); 
 <script src="lib/operational-access-ui.js"></script>
 <script src="lib/field-inspection-api.js"></script>
 <script src="lib/field-inspection-ui.js"></script>
+<script src="contact-export.js"></script>
+<script src="lib/contact-export-ui.js"></script>
 </body>
 </html>
 
