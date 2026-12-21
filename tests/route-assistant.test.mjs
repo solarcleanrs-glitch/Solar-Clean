@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {parseInput,candidates,evaluate,validateExplanation,PROJECT} from '../supabase/functions/solar-schedule/engine.mjs';
-import {googleAdapter,explain} from '../supabase/functions/solar-schedule/providers.mjs';
+import {googleAdapter,explain,googlePublicDemo} from '../supabase/functions/solar-schedule/providers.mjs';
 import {createHandler} from '../supabase/functions/solar-schedule/handler.mjs';
 const now=new Date('2026-12-21T11:00:00Z'),input={start:'2026-12-22',end:'2026-12-23',unit:'RS',duration:60,city:'Canoas',address:'Rua Sintética 100',plates:20};
 const e=(id,data,hora,cidade='Canoas')=>({id,data,hora,cidade,endereco:'Rua '+id,unidade:'RS',duracao_min:60,status:'Agendado'});
@@ -55,5 +55,20 @@ role='parceiro_horarios';assert.equal((await send()).status,403);role='gestor';
 env.set('SC_ROUTE_EXTERNAL_ENABLED','true');env.set('SC_ROUTE_STAGING_DATA_APPROVED','true');env.set('GOOGLE_MAPS_API_KEY','fake-google');env.set('SC_OPENAI_ENABLED','true');env.set('OPENAI_API_KEY','fake-ai');env.set('SC_OPENAI_MODEL','fake-model');
 quota=false;assert.equal((await send()).status,429);assert.equal(externals,0);quota=true;
 res=await send();assert.equal(res.status,200);const live=await res.json();assert.equal(live.mode,'google_maps');assert.equal(live.assistantMode,'openai');assert.ok(externals>0);assert.ok(!JSON.stringify(live).includes('Rua'));
+const demoCalls=[];const demoMock=async(url,opts)=>{
+ demoCalls.push(String(url));assert.equal(opts.headers['X-Goog-Api-Key'],'demo-key');
+ if(String(url).startsWith('https://geocode.googleapis.com/v4/geocode/address/'))return json({results:[{location:{latitude:-30,longitude:-51},granularity:'ROOFTOP',addressComponents:[{types:['country'],shortText:'BR'},{types:['administrative_area_level_1'],shortText:'RS'},{types:['locality'],longText:'Porto Alegre'}]}]});
+ assert.equal(url,'https://routes.googleapis.com/directions/v2:computeRoutes');assert.equal(JSON.parse(opts.body).routingPreference,'TRAFFIC_AWARE');
+ return json({routes:[{distanceMeters:5000,duration:'600s'}]});
+};
+const demoHandler=createHandler({env:k=>env.get(k),request:(url,o)=>String(url).startsWith(PROJECT)?request(url,o):demoMock(url,o),clock:()=>now});
+const demoSend=(body,origin='https://solar-clean-testes-crm.pages.dev')=>demoHandler(new Request('https://test.invalid',{method:'POST',headers:{origin,authorization:'Bearer synthetic.jwt.token','Content-Type':'application/json'},body:JSON.stringify(body)}));
+env.set('GOOGLE_MAPS_DEMO_KEY','demo-key');
+assert.equal((await demoSend({demo:'public-landmarks',unit:'RS',address:'client address'})).status,403);
+assert.equal((await demoSend({demo:'public-landmarks',unit:'SC'})).status,403);
+role='parceiro_horarios';assert.equal((await demoSend({demo:'public-landmarks',unit:'RS'})).status,403);role='gestor';
+quota=false;assert.equal((await demoSend({demo:'public-landmarks',unit:'RS'})).status,429);quota=true;
+assert.equal(demoCalls.length,0);
+const demoResp=await demoSend({demo:'public-landmarks',unit:'RS'});assert.equal(demoResp.status,200);assert.equal((await demoResp.json()).meters,5000);assert.equal(demoCalls.length,3);assert.ok(demoCalls.every(x=>!x.includes('demo-key')&&!x.includes('client')));
 env.set('SUPABASE_URL','https://beeucewgvktmahoidhrg.supabase.co');assert.equal((await send()).status,403);
 console.log('PASS: deterministic route ranking, traffic buffer, infeasible/partial, provider contracts, strict project/auth/scope, quota fail-closed, no external calls by default, minimized AI payload');
