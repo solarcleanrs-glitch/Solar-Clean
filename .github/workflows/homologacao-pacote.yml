@@ -11,6 +11,7 @@ on:
       - homologacao/20261221-acesso-parceiros
       - homologacao/20261221-migracao-segura
       - homologacao/20261221-solicitacoes-parceiros
+      - homologacao/20261221-confirmacao-parceiros
   workflow_dispatch:
 permissions:
   contents: read
