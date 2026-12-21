@@ -5,6 +5,7 @@ on:
       - feature/crm-whatsapp-recorrencia-20261028
       - homologacao/20261221-integracao
       - homologacao/20261221-agenda-inteligente
+      - homologacao/20261221-rotas-ia
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +34,7 @@ jobs:
         run: |
           node tests/contact-export.test.cjs
           node tests/smart-schedule.test.cjs
+          node tests/route-assistant.test.mjs
           node tests/crm-whatsapp.test.cjs
           node tests/access-boundaries.test.cjs
           node tests/auth-session-race.test.cjs

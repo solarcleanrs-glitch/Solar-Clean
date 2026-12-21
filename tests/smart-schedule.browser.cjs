@@ -1,6 +1,6 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
-(async()=>{const browser=await chromium.launch({headless:true});try{
+(async()=>{const browser=await chromium.launch({headless:true,...(process.env.SC_BROWSER_EXECUTABLE?{executablePath:process.env.SC_BROWSER_EXECUTABLE}:{})});try{
  const host='solar-clean-testes-crm.pages.dev',page=await browser.newPage({viewport:{width:412,height:915},serviceWorkers:'block'}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(seed=>{window.SCFullAppSyntheticSeed=seed;},{actors:{A:randomUUID(),B:randomUUID()},fixtureId:randomUUID(),noActivation:true,online:true,roles:{A:'gestor',B:'parceiro_horarios'}});
@@ -8,16 +8,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.goto('https://'+host+'/tests/full-app-draft-sandbox.html');await page.waitForFunction(()=>SCOperationalAccessUI.storageReady());
  await page.evaluate(()=>{
  const original=window.fetch;window.fetch=async(url,o)=>{if(String(url).includes('/sc_horarios_livres?')){const input=JSON.parse(o.body);return new Response(JSON.stringify([{data:input.p_inicio,hora:'10:30:00',duracao_min:input.p_duracao,margem_min:30}]));}
+ if(String(url).endsWith('/functions/v1/solar-schedule')){const inpt=JSON.parse(o.body);return new Response(JSON.stringify({mode:'google_maps',total:1,options:[{id:inpt.start+'T10:30',date:inpt.start,time:'10:30',duration:inpt.duration,status:'verified',beforeMinutes:15,afterMinutes:20,incrementMinutes:10,incrementKm:4}],assistantMode:'openai',assistant:{optionId:inpt.start+'T10:30',reasons:['fits_travel_margin']}}));}
  if(String(url).includes('/sc_agenda_campo?'))return new Response('[]');return original(url,o);};
  });
  await page.locator('#agendaBtn').click();
  await page.locator('summary').filter({hasText:'Horários livres e agendamento inteligente'}).click();
  await page.locator('#smartCity').fill('Canoas');await page.locator('#smartSearch').click();await page.waitForFunction(()=>document.querySelector('#smartResults').textContent.includes('10:30'));
  assert.equal(await page.locator('#smartManagerFields').isVisible(),true);
+ await page.locator('#smartAddress').fill('Rua fictícia');await page.locator('#smartAssist').click();await page.waitForFunction(()=>document.querySelector('#smartResults').textContent.includes('Desvio estimado: 10 min'));assert.ok((await page.locator('#smartResults').innerText()).includes('Assistente IA'));
  await page.evaluate(async()=>{document.querySelector('#techEmail').value='b@example.invalid';document.querySelector('#techPassword').value='synthetic';await cloudAuthLogin();});
  await page.waitForFunction(()=>SCOperationalAccessUI.current()?.role==='parceiro_horarios');
  await page.locator('#agendaBtn').click();
- assert.equal(await page.locator('#smartManagerFields').isVisible(),false);assert.equal(await page.locator('#smartConfig').isVisible(),false);assert.equal(await page.locator('#fieldAgendaPanel').isVisible(),false);assert.equal(await page.locator('#smartCity').inputValue(),'');assert.equal(await page.locator('#smartUnit option[value="SC"]').evaluate(o=>o.disabled),true);assert.equal(await page.locator('#crmBtn').isDisabled(),true);
+ assert.equal(await page.locator('#smartManagerFields').isVisible(),false);assert.equal(await page.locator('#smartAssist').isVisible(),false);assert.equal(await page.locator('#smartConfig').isVisible(),false);assert.equal(await page.locator('#fieldAgendaPanel').isVisible(),false);assert.equal(await page.locator('#smartCity').inputValue(),'');assert.equal(await page.locator('#smartUnit option[value="SC"]').evaluate(o=>o.disabled),true);assert.equal(await page.locator('#crmBtn').isDisabled(),true);
  if(!(await page.locator('#smartSearch').isVisible()))await page.locator('summary').filter({hasText:'Horários livres e agendamento inteligente'}).click();
  await page.locator('#smartSearch').click();await page.waitForFunction(()=>document.querySelector('#smartResults').textContent.includes('10:30'));
  assert.deepEqual(errors,[]);console.log('PASS: manager route candidate and separate partner availability-only screen, no stale fields or SC access');
