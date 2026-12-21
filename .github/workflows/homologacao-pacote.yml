@@ -10,6 +10,7 @@ on:
       - homologacao/20261221-correcoes-browser
       - homologacao/20261221-acesso-parceiros
       - homologacao/20261221-migracao-segura
+      - homologacao/20261221-solicitacoes-parceiros
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,6 +39,7 @@ jobs:
         run: |
           node tests/contact-export.test.cjs
           node tests/smart-schedule.test.cjs
+          node tests/partner-requests.test.cjs
           node tests/duration-rules.test.cjs
           node tests/route-assistant.test.mjs
           node tests/crm-whatsapp.test.cjs

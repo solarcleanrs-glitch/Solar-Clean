@@ -1,0 +1,34 @@
+'use strict';
+const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=require('playwright');
+(async()=>{const browser=await chromium.launch({headless:true});try{
+ const page=await browser.newPage();await page.setContent('<main id="host"></main>');
+ for(const name of ['partner-requests.js','partner-requests-ui.js'])await page.addScriptTag({path:path.resolve('lib',name)});
+ await page.evaluate(()=>{
+  const id='00000000-0000-4000-8000-000000000002',rid='00000000-0000-4000-8000-000000000040';
+  const slot={data:'2027-01-10',hora:'10:30:00',duracao_min:60};
+  window.calls=[];window.failOnce=true;window.role='parceiro_horarios';window.actor=id;window.delayOptions=false;
+  window.getContext=()=>({url:'https://zzphucuiqhzrilrddxnf.supabase.co',hostname:'76e1cd47.solar-clean-testes-crm.pages.dev',profile:{actor:window.actor,revision:'r1',role:window.role,units:['RS']},headers:{Authorization:'Bearer '+window.actor},check(){},fetch:async(url,opts)=>{
+   const body=JSON.parse(opts.body);window.calls.push({url,body});let data;
+   if(url.endsWith('opcoes')){if(window.delayOptions)await new Promise(resolve=>window.releaseOptions=resolve);data=[slot];}
+   if(url.endsWith('enviar')){if(window.failOnce){window.failOnce=false;throw Error('rede perdida');}data={id:rid,estado:'pendente',...slot};}
+   if(url.endsWith('listar'))data=[{id:rid,parceiro:'YES',cliente:'CLIENTE FICTÍCIO',telefone:'',cidade:'Canoas',endereco:'Endereço fictício',placas:10,servico:'limpeza',adicional_min:0,data_proposta:slot.data,hora_proposta:slot.hora,duracao_min:60,estado:'pendente',criada_em:'2026-12-21T12:00:00Z'}];
+   if(url.endsWith('recusar'))data={id:rid,estado:'recusada'};
+   return {ok:true,json:async()=>data};
+  }});
+  window.panel=SCPartnerRequestsUI.mount(document.getElementById('host'),window.getContext);
+ });
+ const field=k=>page.locator('[data-field="'+k+'"]'),action=k=>page.locator('[data-action="'+k+'"]'),status=page.locator('[data-section="status"]');
+ await field('name').fill('Fictício');await field('city').fill('Canoas');await field('address').fill('Endereço fictício');await field('plates').fill('10');await field('start').fill('2027-01-10');await field('end').fill('2027-01-12');
+ await action('options').click();await page.getByRole('button',{name:'10/01/2027 · 10:30 · 60 min'}).click();
+ await action('send').click();await action('retry').waitFor({state:'visible'});assert.ok(await field('name').isDisabled());
+ await action('retry').click();await page.waitForFunction(()=>document.querySelector('[data-section=status]').textContent.includes('Solicitação registrada'));
+ const calls=await page.evaluate(()=>window.calls.filter(c=>c.url.endsWith('enviar')));assert.equal(calls.length,2);assert.deepEqual(calls[0].body,calls[1].body);
+ await action('list').click();await page.getByText('CLIENTE FICTÍCIO · YES').waitFor();assert.equal(await page.getByRole('button',{name:'Recusar solicitação'}).count(),0);
+ await page.evaluate(()=>{window.delayOptions=true;});await action('options').click();await page.waitForFunction(()=>typeof window.releaseOptions==='function');
+ await page.evaluate(()=>{window.actor='00000000-0000-4000-8000-000000000003';window.panel.update();window.releaseOptions();});
+ await page.waitForTimeout(100);assert.equal(await page.getByText('CLIENTE FICTÍCIO · YES').count(),0);assert.equal(await field('name').inputValue(),'');assert.equal(await page.locator('[data-section=slots] button').count(),0);
+ await page.evaluate(()=>{window.role='gestor';window.actor='00000000-0000-4000-8000-000000000001';window.panel.update();});
+ assert.equal(await field('name').isVisible(),false);await action('list').click();await page.getByText('CLIENTE FICTÍCIO · YES').waitFor();await page.getByText('A aprovação e inclusão na agenda ainda estão em desenvolvimento.').waitFor();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Recusar solicitação'}).click();await page.waitForFunction(()=>document.querySelector('[data-section=status]').textContent.includes('Recusa registrada'));
+ console.log('PASS: formulário, seleção, reenvio idempotente, mudança de sessão e gestão sem aprovação fictícia');
+ }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

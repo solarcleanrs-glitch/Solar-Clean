@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict'),api=require('../lib/partner-requests.js');
+(async()=>{
+ const id='00000000-0000-4000-8000-000000000002',rid='00000000-0000-4000-8000-000000000040',s={data:'2027-01-10',hora:'10:30:00',duracao_min:60};
+ let calls=[],data=[{...s,nome_terceiro:'NÃO EXIBIR'}],ok=true,active=true;
+ const ctx={url:'https://zzphucuiqhzrilrddxnf.supabase.co',hostname:'76e1cd47.solar-clean-testes-crm.pages.dev',unit:'RS',profile:{actor:id,role:'parceiro_horarios',units:['RS']},headers:{Authorization:'Bearer synthetic'},check(){if(!active)throw Error('sessão alterada');},fetch:async(url,opts)=>{calls.push({url,body:JSON.parse(opts.body)});return {ok,status:ok?200:400,json:async()=>data};}};
+ const input={start:'2027-01-10',end:'2027-01-20',service:'limpeza',plates:10,extra:0,name:'Cliente fictício',city:'Cidade fictícia',address:'Endereço fictício'};
+ assert.deepEqual(await api.options(ctx,input),[s]);assert.equal('p_endereco'in calls[0].body,false);
+ data={id,estado:'pendente',...s};const r=await api.send(ctx,input,s,rid);assert.equal(r.estado,'pendente');assert.equal(calls[1].body.p_requisicao,rid);assert.equal('p_parceiro_id'in calls[1].body,false);await api.send(ctx,input,s,rid);assert.deepEqual(calls[1].body,calls[2].body);
+ const before=calls.length;await assert.rejects(api.send({...ctx,url:'https://beeucewgvktmahoidhrg.supabase.co'},input,s,rid),/homologação/);
+ await assert.rejects(api.options({...ctx,hostname:'evil.solar-clean-testes-crm.pages.dev.example.com'},input),/homologação/);
+ await assert.rejects(api.options({...ctx,unit:'SC'},input),/homologação/);
+ await assert.rejects(api.reject(ctx,id),/homologação/);assert.equal(calls.length,before);
+ data={id,estado:'confirmada',...s};await assert.rejects(api.send(ctx,input,s,rid),/não confirmada/);
+ data=[{...s,data:'2027-02-01'}];await assert.rejects(api.options(ctx,input),/divergente/);
+ data=[s,s];await assert.rejects(api.options(ctx,input),/divergente/);
+ data=[];active=false;await assert.rejects(api.list(ctx),/sessão alterada/);active=true;
+ const manager={...ctx,profile:{...ctx.profile,role:'gestor_unidade'}};data={id,estado:'recusada'};assert.equal((await api.reject(manager,id)).estado,'recusada');
+ ok=false;await assert.rejects(api.list(ctx),/indisponíveis/);
+ console.log('PASS: API somente teste, papel/unidade, projeção, idempotência, sessão e resposta não confirmada');
+})().catch(e=>{console.error(e);process.exitCode=1;});
