@@ -2,7 +2,7 @@ name: Validar consulta de campo por unidade
 on:
   pull_request:
   push:
-    branches: [feature/crm-whatsapp-recorrencia-20261028, homologacao/20261221-integracao, homologacao/20261221-agenda-inteligente, homologacao/20261221-rotas-ia, homologacao/20261221-duracao-servicos]
+    branches: [feature/crm-whatsapp-recorrencia-20261028, homologacao/20261221-integracao, homologacao/20261221-agenda-inteligente, homologacao/20261221-rotas-ia, homologacao/20261221-duracao-servicos, homologacao/20261221-correcoes-browser]
   workflow_dispatch:
 permissions:
   contents: read
