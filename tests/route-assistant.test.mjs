@@ -8,6 +8,9 @@ const events=[e('A','2026-12-22','08:00'),e('B','2026-12-22','13:00'),e('C','202
 const slots=[{data:'2026-12-22',hora:'10:00:00',duracao_min:60,margem_min:15},{data:'2026-12-23',hora:'10:00:00',duracao_min:60,margem_min:15},{data:'2026-12-23',hora:'15:00:00',duracao_min:60,margem_min:15}];
 assert.throws(()=>parseInput({...input,unit:'XX'},now),/Informe/);assert.throws(()=>parseInput({...input,start:'2026-12-20'},now),/Informe/);
 const c=candidates(slots,events,parseInput(input,now),now);assert.equal(c.total,3);
+// Earliest 09:30 is legal in the availability grid, but a 60-minute drive plus margin cannot fit.
+const gapSlots=['09:30','10:00','10:30','11:00','11:30'].map(hora=>({data:'2026-12-22',hora,duracao_min:60,margem_min:15}));
+const gap=candidates(gapSlots,events,parseInput(input,now),now);assert.equal(gap.chosen[0].time,'10:30');
 const point=loc=>({latitude:-30,longitude:({'Rua A':1,'Rua B':2,'Rua C':3,'Rua D':4,'Rua Sintética 100':5})[loc.address]});
 const adapter={geocode:async loc=>point(loc),route:async(a,b)=>({seconds:(a.longitude===3&&b.longitude===5?90:20)*60,meters:20000})};
 const result=await evaluate(c.chosen,input,adapter,now);

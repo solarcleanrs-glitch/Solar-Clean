@@ -38,10 +38,14 @@ export function candidates(slots,events,input,now=new Date()){
   const matches=[previous,next].filter(e=>e&&norm(e.cidade)===norm(input.city)).length;
   return {id,date:s.data,time:s.hora.slice(0,5),from,to,duration:input.duration,buffer:s.margem_min,previous,next,matches};
  }).filter(Boolean).sort((a,b)=>b.matches-a.matches||a.from-b.from);
- // Diversify windows. Keep one per gap/day in the first pass; then fill remaining slots.
- const byGap=new Set(),chosen=[];
- for(const s of available){const k=[s.date,s.previous?.id,s.next?.id].join('|');if(!byGap.has(k)){byGap.add(k);chosen.push(s);if(chosen.length>=MAX_OPTIONS)break;}}
- for(const s of available)if(chosen.length<MAX_OPTIONS&&!chosen.includes(s))chosen.push(s);
+ // Diversify gaps, prioritizing time with usable travel slack on both sides.
+ // The earliest legal instant often leaves zero driving time after a prior job.
+ const gaps=new Map(),chosen=[];
+ for(const s of available){const k=[s.date,s.previous?.id,s.next?.id].join('|');if(!gaps.has(k))gaps.set(k,[]);gaps.get(k).push(s);}
+ const slack=s=>s.previous&&s.next?Math.min(s.from-s.previous.to,s.next.from-s.to):s.previous?s.from-s.previous.to:s.next?s.next.from-s.to:0;
+ for(const group of gaps.values())group.sort((a,b)=>slack(b)-slack(a)||a.from-b.from);
+ // One candidate from each high-ranked gap first, then alternate start times.
+ for(let i=0;chosen.length<MAX_OPTIONS;i++){let added=false;for(const group of gaps.values()){if(group[i]){chosen.push(group[i]);added=true;if(chosen.length===MAX_OPTIONS)break;}}if(!added)break;}
  return {chosen,total:available.length};
 }
 function base(s){return {id:s.id,date:s.date,time:s.time,duration:s.duration,buffer:s.buffer,cityMatches:s.matches,anchors:Number(!!s.previous)+Number(!!s.next)};}

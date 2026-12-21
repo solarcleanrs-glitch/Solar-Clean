@@ -6,6 +6,7 @@ on:
       - homologacao/20261221-integracao
       - homologacao/20261221-agenda-inteligente
       - homologacao/20261221-rotas-ia
+      - homologacao/20261221-duracao-servicos
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +35,7 @@ jobs:
         run: |
           node tests/contact-export.test.cjs
           node tests/smart-schedule.test.cjs
+          node tests/duration-rules.test.cjs
           node tests/route-assistant.test.mjs
           node tests/crm-whatsapp.test.cjs
           node tests/access-boundaries.test.cjs

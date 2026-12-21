@@ -1,0 +1,21 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),fixture=require('./helpers/field-inspection-fixture.cjs');
+(async()=>{const {db,id,as}=await fixture();try{
+await db.exec(fs.readFileSync('supabase/rehearsals/20261221_horarios_livres_STAGING_PROPOSAL.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/rehearsals/20261221_regras_duracao_STAGING_PROPOSAL.sql','utf8'));
+await db.query("insert into sc_acessos(user_id,papel,ativo) values($1,'gestor_unidade',true)",[id(2)]);
+await db.query("insert into sc_acesso_unidades values($1,'RS')",[id(2)]);
+const yes=(await db.query("select id from sc_parceiros where nome='YES'")).rows[0].id;
+await db.query("insert into sc_acessos(user_id,papel,parceiro_id,ativo) values($1,'parceiro_horarios',$2,true)",[id(3),yes]);
+await db.query("insert into sc_acesso_unidades values($1,'RS')",[id(3)]);
+await as(1);assert.equal((await db.query('select * from sc_regras_duracao')).rows.length,0);
+await db.exec("insert into sc_regras_duracao values('RS','limpeza',20,90),('SC','limpeza',30,120)");
+await assert.rejects(db.exec("insert into sc_regras_duracao values('RS','vistoria',0,0)"),/check constraint/);
+await as(2);assert.deepEqual((await db.query('select unidade from sc_regras_duracao')).rows,[{unidade:'RS'}]);
+await db.exec("update sc_regras_duracao set base_min=25 where unidade='RS'");
+await assert.rejects(db.exec("insert into sc_regras_duracao values('SC','vistoria',10,0)"),/row-level security/);
+await as(3);assert.equal((await db.query('select * from sc_regras_duracao')).rows.length,0);
+await assert.rejects(db.exec("insert into sc_regras_duracao values('RS','vistoria',20,10)"),/row-level security/);
+await db.exec('reset role;set role anon');await assert.rejects(db.query('select * from sc_regras_duracao'),/permission denied/);
+console.log('PASS: no fabricated defaults; global/RS manager scope, partner and anon denied, rule constraints');
+}finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

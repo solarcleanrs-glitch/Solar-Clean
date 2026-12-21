@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),S=require('../lib/smart-schedule.js');
+const rule={unidade:'RS',servico:'limpeza',base_min:20,seg_por_placa:90};
+assert.equal(S.estimateDuration(rule,20,10),60);assert.equal(S.estimateDuration(rule,1,0),30);
+assert.equal(S.estimateDuration({...rule,base_min:0,seg_por_placa:1},1,0),15);
+for(const [n,x] of [[0,0],[1.5,0],[20,-1],[20,NaN],[1000,0]])assert.throws(()=>S.estimateDuration(rule,n,x));
+for(const r of [{...rule,unidade:'XX'},{...rule,servico:'unknown'},{...rule,base_min:0,seg_por_placa:0},{...rule,seg_por_placa:1.5}])assert.throws(()=>S.durationRule(r));
+(async()=>{let sent,checks=0;const c={url:'https://zzphucuiqhzrilrddxnf.supabase.co',unit:'RS',headers:{Authorization:'Bearer synthetic'},check(){checks++;},fetch:async(u,o)=>{sent={u,o};return new Response(JSON.stringify([rule]));}};
+assert.deepEqual(await S.loadDurationRule(c,'limpeza'),rule);assert.match(sent.u,/unidade=eq.RS&servico=eq.limpeza/);assert.equal(checks,3);
+assert.deepEqual(await S.saveDurationRule(c,'limpeza',20,90),rule);assert.equal(sent.o.method,'POST');assert.deepEqual(JSON.parse(sent.o.body),rule);
+await assert.rejects(S.loadDurationRule({...c,unit:'SC'},'limpeza'),/divergente/);
+assert.equal(await S.loadDurationRule({...c,fetch:async()=>new Response('[]')},'limpeza'),null);
+await assert.rejects(S.saveDurationRule({...c,url:'https://beeucewgvktmahoidhrg.supabase.co'},'limpeza',20,90),/homologação/);
+await assert.rejects(S.loadDurationRule({...c,check(){throw Error('session changed');}},'limpeza'),/session changed/);
+console.log('PASS: configurable duration, rounding, unsafe input rejection, no default, scoped requests and staging lock');})().catch(e=>{console.error(e);process.exitCode=1;});
