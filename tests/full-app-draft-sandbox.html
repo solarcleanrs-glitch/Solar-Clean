@@ -18,7 +18,7 @@
    const which=actor===seed.actors.A?'A':actor===seed.actors.B?'B':null;
    if(!which)return new Response('Synthetic denied',{status:403});
    const role=seed.roles?.[which]||'gestor',manager=['gestor','gestor_unidade'].includes(role),units=role==='gestor'?['RS','SC']:['RS'];
-   return new Response(JSON.stringify({version:1,actor,role,units,revision:(role==='gestor'?'1':role==='tecnico'&&seed.fieldWrite?'3':'2').repeat(32),capabilities:{agenda_read:true,agenda_manage:manager,reports_read:true,visits_write:manager||(role==='tecnico'&&seed.fieldWrite===true),crm:manager,finance:manager,admin:manager,clients_read:role!=='tecnico',access_admin:role==='gestor'}}),{status:200,headers:{'Content-Type':'application/json'}});
+   return new Response(JSON.stringify({version:1,actor,role,units,revision:(role==='gestor'?'1':role==='tecnico'&&seed.fieldWrite?'3':'2').repeat(32),capabilities:{agenda_read:true,agenda_manage:manager,reports_read:role!=='parceiro_horarios',visits_write:manager||(role==='tecnico'&&seed.fieldWrite===true),crm:manager,finance:manager,admin:manager,clients_read:!['tecnico','parceiro_horarios'].includes(role),access_admin:role==='gestor'}}),{status:200,headers:{'Content-Type':'application/json'}});
   }
   if(String(url)===PROJECT+'/auth/v1/token?grant_type=password'){
    const body=JSON.parse(options.body||'{}'),which=body.email==='a@example.invalid'?'A':body.email==='b@example.invalid'?'B':null;
@@ -126,7 +126,7 @@ h2{font-size:20px;margin:0 0 12px}.muted{color:var(--muted)}.section{margin-top:
   <div style="flex:1"><h1>Solar Clean</h1><p>Vistorias e relatórios fotovoltaicos</p></div>
   <div id="syncBadge" style="font-size:12px;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:#fff">Somente local</div>
 </header>
-<div id="homologNotice" data-app-release="20261221-integracao-48" class="hidden" role="status" style="margin:0 auto;max-width:900px;padding:10px 16px;background:#fff7df;border-bottom:1px solid #e9c85a;font-size:13px;font-weight:650;text-align:center">AMBIENTE DE TESTES — Solar Clean testes crm. Não é o aplicativo de produção.<br><small>Versão candidata: vistoria técnica — 04/11 · revisão 47</small></div>
+<div id="homologNotice" data-app-release="20261221-agenda-inteligente-49" class="hidden" role="status" style="margin:0 auto;max-width:900px;padding:10px 16px;background:#fff7df;border-bottom:1px solid #e9c85a;font-size:13px;font-weight:650;text-align:center">AMBIENTE DE TESTES — Solar Clean testes crm. Não é o aplicativo de produção.<br><small>Versão candidata: vistoria técnica — 04/11 · revisão 47</small></div>
 
 <main>
 <section id="draftQuarantinePanel" class="card hidden" role="alert"><h2>Rascunho preservado nesta aba</h2><p id="draftQuarantineStatus"></p><p>Mantenha esta página aberta. Confira a conta na outra aba e tente preservar novamente.</p><button id="retryDraftPreservation" type="button">Tentar preservar novamente</button></section>
@@ -4432,6 +4432,8 @@ loadCompany(); $('#supabaseUrl').addEventListener('input',updateHomologNotice); 
 <script src="lib/field-inspection-ui.js"></script>
 <script src="contact-export.js"></script>
 <script src="lib/contact-export-ui.js"></script>
+<script src="lib/smart-schedule.js"></script>
+<script src="lib/smart-schedule-ui.js"></script>
 </body>
 </html>
 

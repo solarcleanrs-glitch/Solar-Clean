@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict'),S=require('../lib/smart-schedule.js');
+const input={unit:'RS',start:'2026-12-21',end:'2026-12-28',duration:90};
+const rows=[{data:'2026-12-21',hora:'09:00:00',duracao_min:90,margem_min:30},{data:'2026-12-22',hora:'09:00:00',duracao_min:90,margem_min:30}];
+assert.throws(()=>S.params({...input,duration:0}),/duração/);
+assert.throws(()=>S.params({...input,start:'2026-02-30'}),/Data/);
+const events=[{data:'2026-12-22',hora:'07:00',duracao_min:60,cidade:'São Leopoldo',status:'Agendado'}];
+assert.equal(S.rank(rows,events,'sao leopoldo')[0].data,'2026-12-22');
+assert.match(S.mapsLink('a & b','c'),/origin=a%20%26%20b/);
+(async()=>{const c={url:'https://zzphucuiqhzrilrddxnf.supabase.co',input,headers:{},check(){},fetch:async()=>new Response(JSON.stringify(rows.map(r=>({...r,cliente:'private'}))))};assert.deepEqual(await S.slots(c),rows);await assert.rejects(S.slots({...c,url:'https://beeucewgvktmahoidhrg.supabase.co'}),/homologação/);await assert.rejects(S.slots({...c,fetch:async()=>new Response(JSON.stringify([rows[0],rows[0]]))}),/inválido/);console.log('PASS: date/length validation, city rank, explicit maps link, whitelist and staging lock');})().catch(e=>{console.error(e);process.exitCode=1;});

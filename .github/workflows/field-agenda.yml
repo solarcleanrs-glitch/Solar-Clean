@@ -2,7 +2,7 @@ name: Validar consulta de campo por unidade
 on:
   pull_request:
   push:
-    branches: [feature/crm-whatsapp-recorrencia-20261028, homologacao/20261221-integracao]
+    branches: [feature/crm-whatsapp-recorrencia-20261028, homologacao/20261221-integracao, homologacao/20261221-agenda-inteligente]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,7 @@ jobs:
       - run: NODE_PATH=./tests/browser/node_modules node tests/permission-scope.browser.cjs
       - run: NODE_PATH=./tests/browser/node_modules node tests/field-inspection.browser.cjs
       - run: NODE_PATH=./tests/browser/node_modules node tests/contact-export.browser.cjs
+      - run: NODE_PATH=./tests/browser/node_modules node tests/smart-schedule.browser.cjs
   field-agenda:
     runs-on: ubuntu-latest
     steps:
@@ -50,6 +51,7 @@ jobs:
           node tests/permission-scope.test.cjs
           node tests/field-inspection-api.test.cjs
           NODE_PATH=./tests/postgres/node_modules node tests/contact-export-db.integration.cjs
+          NODE_PATH=./tests/postgres/node_modules node tests/smart-schedule-db.integration.cjs
           NODE_PATH=./tests/postgres/node_modules node tests/field-inspection-db.integration.cjs
           SC_TEST_TEXT_AGENDA_IDS=1 NODE_PATH=./tests/postgres/node_modules node tests/field-inspection-db.integration.cjs
           NODE_PATH=./tests/postgres/node_modules node tests/field-status-db.integration.cjs

@@ -15,7 +15,7 @@ function bootstrap(seed){
    const which=actor===seed.actors.A?'A':actor===seed.actors.B?'B':null;
    if(!which)return new Response('Synthetic denied',{status:403});
    const role=seed.roles?.[which]||'gestor',manager=['gestor','gestor_unidade'].includes(role),units=role==='gestor'?['RS','SC']:['RS'];
-   return new Response(JSON.stringify({version:1,actor,role,units,revision:(role==='gestor'?'1':role==='tecnico'&&seed.fieldWrite?'3':'2').repeat(32),capabilities:{agenda_read:true,agenda_manage:manager,reports_read:true,visits_write:manager||(role==='tecnico'&&seed.fieldWrite===true),crm:manager,finance:manager,admin:manager,clients_read:role!=='tecnico',access_admin:role==='gestor'}}),{status:200,headers:{'Content-Type':'application/json'}});
+   return new Response(JSON.stringify({version:1,actor,role,units,revision:(role==='gestor'?'1':role==='tecnico'&&seed.fieldWrite?'3':'2').repeat(32),capabilities:{agenda_read:true,agenda_manage:manager,reports_read:role!=='parceiro_horarios',visits_write:manager||(role==='tecnico'&&seed.fieldWrite===true),crm:manager,finance:manager,admin:manager,clients_read:!['tecnico','parceiro_horarios'].includes(role),access_admin:role==='gestor'}}),{status:200,headers:{'Content-Type':'application/json'}});
   }
   if(String(url)===PROJECT+'/auth/v1/token?grant_type=password'){
    const body=JSON.parse(options.body||'{}'),which=body.email==='a@example.invalid'?'A':body.email==='b@example.invalid'?'B':null;
