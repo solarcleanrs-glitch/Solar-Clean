@@ -8,7 +8,7 @@ async function pages(rpc,name,args,columns,order,max){
 }
 export function createHandler({env,request=fetch,clock=()=>new Date()}){
  return async req=>{
-  const origin=req.headers.get('origin')||'',cors=permittedOrigin(origin)?{'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'}:{};
+  const origin=req.headers.get('origin')||'',cors=permittedOrigin(origin)?{'Access-Control-Allow-Origin':origin,'Vary':'Origin','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info, prefer','Access-Control-Allow-Methods':'POST, OPTIONS'}:{};
   const respond=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json','Cache-Control':'no-store'}});
   try{
    if(!permittedOrigin(origin))throw err('Origem não autorizada',403);
