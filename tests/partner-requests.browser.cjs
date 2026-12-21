@@ -15,6 +15,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
    if(url.endsWith('opcoes')){if(window.delayOptions)await new Promise(resolve=>window.releaseOptions=resolve);data=[slot];}
    if(url.endsWith('enviar')){if(window.failOnce){window.failOnce=false;throw Error('rede perdida');}data={id:rid,estado:'pendente',...slot};}
    if(url.endsWith('listar'))data=[{id:rid,parceiro:'YES',cliente:'CLIENTE FICTÍCIO',telefone:'',cidade:'Canoas',endereco:'Endereço fictício',placas:10,servico:'limpeza',adicional_min:0,data_proposta:slot.data,hora_proposta:slot.hora,duracao_min:60,estado:'pendente',criada_em:'2026-12-21T12:00:00Z'}];
+   if(url.endsWith('confirmar'))data={id:rid,estado:'confirmada',agenda_id:id};
    if(url.endsWith('recusar'))data={id:rid,estado:'recusada'};
    return {ok:true,json:async()=>data};
   }});
@@ -26,12 +27,15 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
  await action('send').click();try{await action('retry').waitFor({state:'visible',timeout:5000});}catch(e){throw Error('Retry not visible; status: '+await status.textContent());}assert.ok(await field('name').isDisabled());
  await action('retry').click();await page.waitForFunction(()=>document.querySelector('[data-section=status]').textContent.includes('Solicitação registrada'));
  const calls=await page.evaluate(()=>window.calls.filter(c=>c.url.endsWith('enviar')));assert.equal(calls.length,2);assert.deepEqual(calls[0].body,calls[1].body);
- await action('list').click();await page.getByText('CLIENTE FICTÍCIO · YES').waitFor();assert.equal(await page.getByRole('button',{name:'Recusar solicitação'}).count(),0);
+ await action('list').click();await page.getByText('CLIENTE FICTÍCIO · YES').waitFor();assert.equal(await page.getByRole('button',{name:'Recusar solicitação'}).count(),0);assert.equal(await page.getByRole('button',{name:'Confirmar novo serviço na agenda'}).count(),0);
  await page.evaluate(()=>{window.delayOptions=true;});await action('options').click();await page.waitForFunction(()=>typeof window.releaseOptions==='function');
  await page.evaluate(()=>{window.actor='00000000-0000-4000-8000-000000000003';window.panel.update();window.releaseOptions();});
  await page.waitForTimeout(100);assert.equal(await page.getByText('CLIENTE FICTÍCIO · YES').count(),0);assert.equal(await field('name').inputValue(),'');assert.equal(await page.locator('[data-section=slots] button').count(),0);
  await page.evaluate(()=>{window.role='gestor';window.actor='00000000-0000-4000-8000-000000000001';window.panel.update();});
- assert.equal(await field('name').isVisible(),false);await action('list').click();await page.getByText('CLIENTE FICTÍCIO · YES').waitFor();await page.getByText('A aprovação e inclusão na agenda ainda estão em desenvolvimento.').waitFor();
+ assert.equal(await field('name').isVisible(),false);await action('list').click();await page.getByText('CLIENTE FICTÍCIO · YES').waitFor();await page.getByRole('button',{name:'Confirmar novo serviço na agenda'}).waitFor();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Recusar solicitação'}).click();await page.waitForFunction(()=>document.querySelector('[data-section=status]').textContent.includes('Recusa registrada'));
- console.log('PASS: formulário, seleção, reenvio idempotente, mudança de sessão e gestão sem aprovação fictícia');
+ await action('list').click();await page.getByRole('button',{name:'Confirmar novo serviço na agenda'}).waitFor();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Confirmar novo serviço na agenda'}).click();await page.waitForFunction(()=>document.querySelector('[data-section=status]').textContent.includes('Serviço confirmado e registrado'));
+ assert.equal(await page.evaluate(()=>window.calls.filter(x=>x.url.endsWith('confirmar')).length),1);
+ console.log('PASS: formulário, reenvio, sessão, recusa e aprovação simulada');
  }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

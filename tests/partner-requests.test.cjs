@@ -11,11 +11,14 @@ const assert=require('node:assert/strict'),api=require('../lib/partner-requests.
  await assert.rejects(api.options({...ctx,hostname:'evil.solar-clean-testes-crm.pages.dev.example.com'},input),/homologação/);
  await assert.rejects(api.options({...ctx,unit:'SC'},input),/homologação/);
  await assert.rejects(api.reject(ctx,id),/homologação/);assert.equal(calls.length,before);
- data={id,estado:'confirmada',...s};await assert.rejects(api.send(ctx,input,s,rid),/não confirmada/);
+ data={id,estado:'confirmada',...s};assert.equal((await api.send(ctx,input,s,rid)).estado,'confirmada');
  data=[{...s,data:'2027-02-01'}];await assert.rejects(api.options(ctx,input),/divergente/);
  data=[s,s];await assert.rejects(api.options(ctx,input),/divergente/);
  data=[];active=false;await assert.rejects(api.list(ctx),/sessão alterada/);active=true;
  const manager={...ctx,profile:{...ctx.profile,role:'gestor_unidade'}};data={id,estado:'recusada'};assert.equal((await api.reject(manager,id)).estado,'recusada');
+ await assert.rejects(api.confirm(ctx,id,true),/homologação/);await assert.rejects(api.confirm(manager,id,false),/explicitamente/);
+ data={id,estado:'confirmada',agenda_id:rid};assert.equal((await api.confirm(manager,id,true)).agenda_id,rid);assert.deepEqual(calls.at(-1).body,{p_unidade:'RS',p_id:id,p_novo_escopo:true});
+ data={id,estado:'confirmada'};await assert.rejects(api.confirm(manager,id,true),/não comprovada/);
  ok=false;await assert.rejects(api.list(ctx),/indisponíveis/);
  console.log('PASS: API somente teste, papel/unidade, projeção, idempotência, sessão e resposta não confirmada');
 })().catch(e=>{console.error(e);process.exitCode=1;});
