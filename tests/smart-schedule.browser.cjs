@@ -22,9 +22,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.locator('#smartPlates').fill('21');assert.equal(await page.locator('#smartDuration').inputValue(),'');assert.equal(await page.locator('#smartResults').innerText(),'');
  await page.evaluate(async()=>{document.querySelector('#techEmail').value='b@example.invalid';document.querySelector('#techPassword').value='synthetic';await cloudAuthLogin();});
  await page.waitForFunction(()=>SCOperationalAccessUI.current()?.role==='parceiro_horarios');
+ await page.waitForFunction(()=>SCOperationalAccessUI.storageReady()&&document.body.classList.contains('sc-partner-availability'));
+ for(const id of ['newBtn','historyBtn','crmBtn','adminBtn','settingsBtn','accountDraftPanel'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
+ assert.equal(await page.locator('#agendaBtn').innerText(),'Consultar horários livres');
+ assert.equal(await page.locator('#agendaBtn').isVisible(),true);
+ assert.equal(await page.locator('#loginBtn').isVisible(),true);
+ assert.equal(await page.evaluate(()=>SCOperationalAccessUI.canOpen('formScreen')),false);
+
  await page.locator('#agendaBtn').click();
  assert.equal(await page.locator('#smartManagerFields').isVisible(),false);assert.equal(await page.locator('#smartAssist').isVisible(),false);assert.equal(await page.locator('#smartConfig').isVisible(),false);assert.equal(await page.locator('#fieldAgendaPanel').isVisible(),false);assert.equal(await page.locator('#smartCity').inputValue(),'');assert.equal(await page.locator('#smartDuration').inputValue(),'90');assert.equal(await page.locator('#smartUnit option[value="SC"]').evaluate(o=>o.disabled),true);assert.equal(await page.locator('#crmBtn').isDisabled(),true);
  await page.waitForFunction(()=>{const panel=document.getElementById('smartSchedulePanel');return panel?.open&&!panel.hidden&&!document.getElementById('fieldAgendaScreen').classList.contains('hidden');});
+ assert.equal(await page.locator('#legacyAgendaFromField').isVisible(),false);
  await page.locator('#smartSearch').click();await waitResult('smartResults','10:30');
  assert.deepEqual(errors,[]);console.log('PASS: manager route candidate and separate partner availability-only screen, no stale fields or SC access');
  }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
