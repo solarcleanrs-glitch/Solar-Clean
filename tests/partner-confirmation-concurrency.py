@@ -72,3 +72,24 @@ assert sql("select count(*) from sc_solicitacoes_parceiros where estado='pendent
 assert sql("select count(*) from sc_clientes_escopos where legacy_client_key like 'solicitacao:%'").stdout.strip()=='1'
 assert sql("select count(*) from agenda_eventos").stdout.strip()=='2'
 print('PASS: two independent PostgreSQL sessions; legacy vs approval both orders; buffer; idempotence; atomic rollback')
+# Optional phase: race the old approval against acceptance in both orders.
+sql((ROOT/'supabase/rehearsals'/'20261221_contrapropostas_STAGING_PROPOSAL.sql').read_text())
+def propose(req,hour):
+    return sql(as_user(1)+f"select sc_solicitacao_propor('{req}','RS','{day}','{hour}',60)->>'id';").stdout.strip()
+def accept(prop): return as_user(2)+f"select sc_solicitacao_responder('{prop}','RS',true);"
+d=request(2,43,'08:00'); pd=propose(d,'11:30')
+p=hold('sc_counter_accept_first',accept(pd))
+result=sql(approve(d),name='sc_counter_approve_second',check=False)
+finish(p)
+assert result.returncode and 'não está pendente' in result.stderr, result.stderr
+assert sql(f"select estado from sc_solicitacoes_parceiros where id='{d}'").stdout.strip()=='substituida'
+assert sql(f"select count(*) from sc_contrapropostas_parceiros where id='{pd}' and estado='aceita' and nova_solicitacao_id is not null").stdout.strip()=='1'
+e=request(2,44,'15:00'); pe=propose(e,'16:00')
+p=hold('sc_counter_approve_first',approve(e))
+result=sql(accept(pe),name='sc_counter_accept_second',check=False)
+finish(p)
+assert result.returncode and 'original já encerrada' in result.stderr, result.stderr
+assert sql(f"select estado from sc_solicitacoes_parceiros where id='{e}'").stdout.strip()=='confirmada'
+assert sql("select count(*) from agenda_eventos").stdout.strip()=='3'
+assert sql("select count(*) from sc_contrapropostas_parceiros where estado='aceita'").stdout.strip()=='1'
+print('PASS: native concurrent old approval vs counterproposal acceptance in both orders; no competing event')

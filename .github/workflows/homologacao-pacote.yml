@@ -12,6 +12,7 @@ on:
       - homologacao/20261221-migracao-segura
       - homologacao/20261221-solicitacoes-parceiros
       - homologacao/20261221-confirmacao-parceiros
+      - homologacao/20261221-contraproposta
   workflow_dispatch:
 permissions:
   contents: read
@@ -42,6 +43,7 @@ jobs:
           node tests/smart-schedule.test.cjs
           node tests/partner-requests.test.cjs
           node tests/partner-requests-integration.test.cjs
+          node tests/partner-counterproposal.test.cjs
           node tests/duration-rules.test.cjs
           node tests/route-assistant.test.mjs
           node tests/crm-whatsapp.test.cjs

@@ -2,7 +2,7 @@ name: Validar consulta de campo por unidade
 on:
   pull_request:
   push:
-    branches: [feature/crm-whatsapp-recorrencia-20261028, homologacao/20261221-integracao, homologacao/20261221-agenda-inteligente, homologacao/20261221-rotas-ia, homologacao/20261221-duracao-servicos, homologacao/20261221-correcoes-browser, homologacao/20261221-acesso-parceiros, homologacao/20261221-migracao-segura, homologacao/20261221-solicitacoes-parceiros, homologacao/20261221-confirmacao-parceiros]
+    branches: [feature/crm-whatsapp-recorrencia-20261028, homologacao/20261221-integracao, homologacao/20261221-agenda-inteligente, homologacao/20261221-rotas-ia, homologacao/20261221-duracao-servicos, homologacao/20261221-correcoes-browser, homologacao/20261221-acesso-parceiros, homologacao/20261221-migracao-segura, homologacao/20261221-solicitacoes-parceiros, homologacao/20261221-confirmacao-parceiros, homologacao/20261221-contraproposta]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,7 @@ jobs:
       - run: NODE_PATH=./tests/browser/node_modules node tests/contact-export.browser.cjs
       - run: NODE_PATH=./tests/browser/node_modules node tests/smart-schedule.browser.cjs
       - run: NODE_PATH=./tests/browser/node_modules node tests/partner-requests.browser.cjs
+      - run: NODE_PATH=./tests/browser/node_modules node tests/partner-counterproposal.browser.cjs
   field-agenda:
     runs-on: ubuntu-latest
     steps:
@@ -56,6 +57,7 @@ jobs:
           NODE_PATH=./tests/postgres/node_modules node tests/partner-requests-db.integration.cjs
           NODE_PATH=./tests/postgres/node_modules node tests/partner-confirmation-db.integration.cjs
           NODE_PATH=./tests/postgres/node_modules node tests/partner-rollback-db.integration.cjs
+          NODE_PATH=./tests/postgres/node_modules node tests/partner-counterproposal-db.integration.cjs
           NODE_PATH=./tests/postgres/node_modules node tests/route-quota-db.integration.cjs
           NODE_PATH=./tests/postgres/node_modules node tests/duration-rules-db.integration.cjs
           NODE_PATH=./tests/postgres/node_modules node tests/field-inspection-db.integration.cjs

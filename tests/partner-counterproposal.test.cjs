@@ -1,0 +1,22 @@
+'use strict';
+const assert=require('node:assert/strict'),api=require('../lib/partner-requests.js');
+(async()=>{
+ const id='00000000-0000-4000-8000-000000000002',pid='00000000-0000-4000-8000-000000000050',newId='00000000-0000-4000-8000-000000000051',s={data:'2027-01-10',hora:'10:30:00',duracao_min:60};
+ let response=[],calls=[],active=true;
+ const base={url:'https://zzphucuiqhzrilrddxnf.supabase.co',hostname:'preview.solar-clean-testes-crm.pages.dev',unit:'RS',profile:{actor:id,role:'gestor_unidade',units:['RS']},headers:{Authorization:'Bearer synthetic'},check(){if(!active)throw Error('Sessão alterada');},fetch:async(url,opts)=>{calls.push({url,body:JSON.parse(opts.body)});return {ok:true,json:async()=>response};}};
+ const partner={...base,profile:{...base.profile,role:'parceiro_horarios'}};
+ await assert.rejects(api.alternatives(partner,id,s.data,s.data),/homologação/);await assert.rejects(api.reviewClient(partner,id),/homologação/);await assert.rejects(api.respond(base,pid,true),/homologação/);
+ assert.equal(calls.length,0);
+ response=[{...s,cliente:'não expor'}];assert.deepEqual(await api.alternatives(base,id,s.data,s.data),[s]);
+ response=[s,s];await assert.rejects(api.alternatives(base,id,s.data,s.data),/divergente/);
+ response={id:pid,estado:'pendente',...s};assert.equal((await api.propose(base,id,s)).id,pid);
+ response=[{id:pid,solicitacao_id:id,...s,estado:'pendente',nova_solicitacao_id:null,agenda_id:'não expor'}];assert.ok(!('agenda_id'in (await api.counterList(partner))[0]));
+ response={id:pid,estado:'aceita',nova_solicitacao_id:newId};assert.equal((await api.respond(partner,pid,true)).nova_solicitacao_id,newId);
+ assert.deepEqual(calls.at(-1).body,{p_unidade:'RS',p_id:pid,p_aceitar:true});
+ response={id:pid,estado:'aceita',nova_solicitacao_id:null};await assert.rejects(api.respond(partner,pid,true),/não comprovada/);
+ response=[{escopo_id:newId,cliente:'Cliente fictício',cidade:'Cidade',ultimo_registro:'2026-01-01',valor:100}];
+ assert.deepEqual(Object.keys((await api.reviewClient(base,id))[0]).sort(),['cidade','cliente','escopo_id','ultimo_registro']);
+ active=false;await assert.rejects(api.counterList(partner),/Sessão alterada/);
+ assert.ok(calls.every(x=>!x.url.endsWith('confirmar')));
+ console.log('PASS: API contraproposta, escopo/role, projeção mínima, resposta idempotente e sem confirmação automática');
+})().catch(e=>{console.error(e);process.exitCode=1;});
