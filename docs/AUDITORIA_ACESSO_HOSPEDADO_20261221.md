@@ -15,3 +15,6 @@ Somente ref zzphucuiqhzrilrddxnf. Consultas SELECT/metadados e dois ensaios BEGI
 
 ## Portão continua fechado
 Backup real e mídia não restaurados; nenhuma fase de solicitações aplicada. Após backup real, executar testes HTTP e dispositivo para gestor limitado/técnico, fluxo de vistoria e financeiro com dados fictícios e concorrência. Produção main e beeucewgvktmahoidhrg intocados.
+
+## CI confirmado
+Commit `78701734913dabd6af91a98738ec11cbce476e83`: pacote [50936687020](https://github.com/solarcleanrs-glitch/Solar-Clean/actions/runs/50936687020) e [50936687099](https://github.com/solarcleanrs-glitch/Solar-Clean/actions/runs/50936687099) aprovados. Job nativo 157242244773 confirmou os dois ensaios somente leitura com perfis sintéticos, concorrência/idempotência e restauração estrita de 27 tabelas. SQL e nove suítes Chromium também aprovados. Sem alteração do frontend ou do banco hospedado.
