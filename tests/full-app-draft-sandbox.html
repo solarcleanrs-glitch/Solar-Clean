@@ -2044,6 +2044,14 @@ async function ensureVistoriaSession(){
   try{await refreshEntry.promise}finally{if(pendingVistoriaSessionRefresh===refreshEntry)pendingVistoriaSessionRefresh=null}
 }
 async function syncAll(){
+  // Homologação: não executar a sincronização interna antes de confirmar o
+  // perfil. Parceiros só consultam RPCs autorizadas, nunca tabelas de vistoria.
+  if(typeof window!=='undefined'&&typeof operationalStorageProject==='function'&&operationalStorageProject()==='https://zzphucuiqhzrilrddxnf.supabase.co'){
+    const access=window.SCOperationalAccessUI,profile=access?.current();
+    if(!access?.storageReady()||!profile)return false;
+    if(profile.role==='tecnico')return window.SCFieldInspectionUI?.technical()?window.SCFieldInspectionUI.syncPending():false;
+    if(!['gestor','gestor_unidade'].includes(profile.role))return false;
+  }
   if(typeof window!=='undefined'&&window.SCFieldInspectionUI?.technical())return window.SCFieldInspectionUI.syncPending();
   const operationGuard=typeof captureVistoriaOperationGuard==='function'?captureVistoriaOperationGuard():()=>{};
 
@@ -2091,8 +2099,7 @@ async function autoSync(reason='automática'){
   autoSyncRunning=true;
   lastAutoSyncAt=Date.now();
   try{
-    await syncAll();
-    return true;
+    return (await syncAll())!==false;
   }catch(e){
     console.warn(`Falha na sincronização ${reason}:`,e);
     $('#cloudStatus').textContent=e.message||'Falha na sincronização. Registros locais preservados.';

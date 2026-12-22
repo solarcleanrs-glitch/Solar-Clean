@@ -17,6 +17,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  }
  await page.locator('#newBtn').focus();assert.equal(await page.locator('#newBtn').evaluate(b=>b.matches(':focus-visible')),true);
  assert.equal(await page.locator('#newBtn').evaluate(b=>getComputedStyle(b).outlineStyle),'solid');
+ // Confirm the authorized manager still pulls, and track all raw visit requests.
+ const managerSync=await page.evaluate(async()=>{
+  window.__baseVisualFetch=window.fetch;window.__rawVisitCalls=[];
+  window.fetch=(url,options)=>{if(String(url).includes('/rest/v1/vistorias?')){window.__rawVisitCalls.push(String(url));return Promise.resolve(new Response('[]',{status:200}));}return window.__baseVisualFetch(url,options);};
+  const result=await syncAll();return {result,calls:window.__rawVisitCalls.length};
+ });
+ assert.equal(managerSync.result,true);assert.equal(managerSync.calls,1);
  // Print mode must discard the decorative home skin.
  await page.emulateMedia({media:'print'});
  assert.equal(await page.locator('#home').isVisible(),false);
@@ -33,10 +40,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.equal(await page.locator('#agendaBtn').evaluate(b=>getComputedStyle(b,'::before').maskImage.startsWith('url(')),true);
  assert.equal(await page.evaluate(()=>SCOperationalAccessUI.canOpen('crmScreen')),false);
  await page.locator('#agendaBtn').click();await page.locator('#fieldAgendaScreen').waitFor({state:'visible',timeout:10000});
+ // A confirmed partner must never trigger even an empty raw vistorias request.
+ assert.deepEqual(await page.evaluate(async()=>{window.__rawVisitCalls.length=0;window.SCFullAppSyntheticSeed.online=true;lastAutoSyncAt=0;return [await syncAll(),await autoSync('partner regression'),window.__rawVisitCalls.length];}),[false,false,0]);
  // Reproduce hosted offline/failed access path without a real external network.
  await page.evaluate(async()=>{window.SCFullAppSyntheticSeed.online=true;window.__visualFetch=window.fetch;window.fetch=(...args)=>String(args[0]).endsWith('/sc_acesso_operacional')?Promise.reject(new TypeError('Failed to fetch')):window.__visualFetch(...args);await SCOperationalAccessUI.refresh();});
  await page.locator('#home').waitFor({state:'visible'});
  assert.equal(await page.evaluate(()=>SCOperationalAccessUI.current()),null);
+ assert.deepEqual(await page.evaluate(async()=>{lastAutoSyncAt=0;return [await syncAll(),await autoSync('unconfirmed regression'),window.__rawVisitCalls.length];}),[false,false,0]);
  for(const id of ['newBtn','historyBtn','crmBtn','adminBtn','agendaBtn','settingsBtn','accountDraftPanel','accountStorageNotice'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
  for(const id of ['loginBtn','installBtn'])assert.equal(await page.locator('#'+id).isVisible(),true,id);
  assert.match(await page.locator('#operationalAccessStatus').innerText(),/Não foi possível consultar as permissões/);
@@ -47,6 +57,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.waitForFunction(()=>SCOperationalAccessUI.storageReady()&&document.body.classList.contains('sc-partner-availability'));
  assert.equal(await page.locator('#agendaBtn').isVisible(),true);assert.equal(await page.locator('#crmBtn').isVisible(),false);
  assert.equal(await page.locator('#agendaBtn').innerText(),'Consultar horários livres');
+ assert.equal(await page.evaluate(()=>window.__rawVisitCalls.length),0,'Reconnect must not pull raw vistorias for a partner');
  assert.deepEqual(errors,[]);
  // Host boundary, intercepted synthetic page, never connects to a real host.
  const outside=await browser.newPage();await outside.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<body></body>'}));

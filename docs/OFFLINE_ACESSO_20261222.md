@@ -6,3 +6,9 @@ Candidata 03: sem perfil confirmado e com sessão identificada, mostrar somente 
 
 ## CI — 22/12/2026 10h53 BRT
 Commit 4e718a02142a4e2cea6fafbf687ec487b4098278. Pacote [51074643701](https://github.com/solarcleanrs-glitch/Solar-Clean/actions/runs/51074643701) e [51074644486](https://github.com/solarcleanrs-glitch/Solar-Clean/actions/runs/51074644486) aprovados nos três jobs, incluindo Chromium (157703802668), menu neutral sob falha de API/offline e recuperação; agenda parceira dormente e worker offline também aprovados. Primeira execução 51074281767 falhou porque fixture define navigator.onLine=false por padrão, à qual se aplicava mensagem offline e não erro com conexão ativa. Corrigido somente o teste para declarar online/offline separadamente. Não houve teste hospedado da revisão 03 ainda, nem restauração real. Preview 02 validado conforme relato acima; nenhum deploy oficial.
+
+
+## Validação real da revisão 03 — 22/12
+Preview https://934d6cd3.solar-clean-testes-crm.pages.dev/: Régis confirmou com Elysia sintética que, sem conexão e após recarregar, somente Minha conta e Instalar aplicativo aparecem, sem menu interno. RPC de acesso falhou como esperado e recursos vieram do service worker (0 bytes transferidos). Ao reconectar, menu próprio e consulta RS de 90 minutos (22/12 a 04/01) retornaram seis alternativas provisórias em 29/12, 08:00–10:30, sem reserva. DevTools também mostrou GET legado de vistorias; não foi inspecionado o conteúdo da resposta nesta prova. Corrigir minimização de chamadas, sem inferir vazamento a partir do nome do endpoint.
+
+Candidata 04: interromper syncAll em homologação antes de leitura/envio quando acesso não confirmado ou perfil parceiro; fluxo técnico somente via sincronização de campo autorizada, gestores conservam fluxo anterior. Regressão Chromium mede requisições brutas e distingue gestor, parceiro, acesso indisponível e reconexão. Sem DDL, alteração de flags ou produção. CI e preview ainda a conferir.
