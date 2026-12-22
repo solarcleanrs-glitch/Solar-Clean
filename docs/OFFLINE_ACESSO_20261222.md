@@ -15,3 +15,6 @@ Candidata 04: interromper syncAll em homologação antes de leitura/envio quando
 
 ## CI da revisão 04
 Commit da832f319f4a53c53ad9978d3a563e8615c73a8b: pacote [51076364542](https://github.com/solarcleanrs-glitch/Solar-Clean/actions/runs/51076364542) aprovado. [51076364516](https://github.com/solarcleanrs-glitch/Solar-Clean/actions/runs/51076364516) aprovado nos três jobs: PostgreSQL isolado, concorrência/restore sintético e 13 suites Chromium, incluindo home visual (gestor mantém leitura interna, parceiro e acesso não confirmado sem GET bruto, reconexão sem GET bruto), agenda parceira e service worker. Restore sintético não substitui restauração do dump do PC. Preview 04 ainda não confirmado; procurar deployment do commit da832f3 exclusivamente no projeto de testes. Nenhuma alteração no banco ou oficial.
+
+## Evidência hospedada da revisão 04
+Captura do painel Cloudflare: preview do commit da832f3 (https://51b40174.solar-clean-testes-crm.pages.dev/) e commit de registro ea05b29 (https://4567de62.solar-clean-testes-crm.pages.dev/) com status verde no projeto de testes. Régis consultou como Elysia de testes, enviou captura de Network com No throttling e filtro vistorias, sem requisições correspondentes visíveis. Confirmação da minimização nesse ensaio observado; não prova por si só todos os fluxos ou conteúdo de outras requisições. Nenhuma alteração oficial.
