@@ -32,3 +32,10 @@ O verificador não conecta a banco; exige leitura completa e verifica tamanhos, 
 ## Decisão
 
 **NO-GO** para novas migrations persistentes de solicitações e implantação oficial enquanto a restauração do arquivo real e da mídia não estiver demonstrada. CI sintético complementa, não substitui, essa prova. Para piloto oficial: autorização expressa do Régis, backup oficial recente de banco + mídia, ensaio de restauração/migração/rollback do esquema legado, segurança por perfil, compatibilidade de cache e filas offline. Não ativar custos externos.
+
+## Resultado do ensaio automatizado
+
+- Commit de código: `1667006d47edfa400a5a8478cb3dfed8c8d1629f`; pacote CI 50934269165 aprovado; execução 50934269184: três jobs aprovados (SQL, nove suítes Chromium e PostgreSQL nativo).
+- Job 157234112537: dump custom sintético restaurado com êxito, 27 tabelas comparadas (conteúdo e contagens), catálogo, permissões e RLS equivalentes, restauração de archive truncado falhou sem persistir tabelas. Concorrência e idempotência também passaram.
+- A primeira execução 50933910542 detectou diferença na representação ordenada de ACLs; a segunda comparou entradas efetivas de ACL, com valores de privilégios/grantor/grantee e grant option preservados, além do restante do catálogo. Nenhuma redução dos controles de acesso.
+- Estes resultados não verificam arquivo local real, imagem, Vault ou Auth hospedado. Portão permanece fechado.
