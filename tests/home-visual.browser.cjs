@@ -34,16 +34,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.equal(await page.evaluate(()=>SCOperationalAccessUI.canOpen('crmScreen')),false);
  await page.locator('#agendaBtn').click();await page.locator('#fieldAgendaScreen').waitFor({state:'visible',timeout:10000});
  // Reproduce hosted offline/failed access path without a real external network.
- await page.evaluate(async()=>{window.__visualFetch=window.fetch;window.fetch=(...args)=>String(args[0]).endsWith('/sc_acesso_operacional')?Promise.reject(new TypeError('Failed to fetch')):window.__visualFetch(...args);await SCOperationalAccessUI.refresh();});
+ await page.evaluate(async()=>{window.SCFullAppSyntheticSeed.online=true;window.__visualFetch=window.fetch;window.fetch=(...args)=>String(args[0]).endsWith('/sc_acesso_operacional')?Promise.reject(new TypeError('Failed to fetch')):window.__visualFetch(...args);await SCOperationalAccessUI.refresh();});
  await page.locator('#home').waitFor({state:'visible'});
  assert.equal(await page.evaluate(()=>SCOperationalAccessUI.current()),null);
  for(const id of ['newBtn','historyBtn','crmBtn','adminBtn','agendaBtn','settingsBtn','accountDraftPanel','accountStorageNotice'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
  for(const id of ['loginBtn','installBtn'])assert.equal(await page.locator('#'+id).isVisible(),true,id);
  assert.match(await page.locator('#operationalAccessStatus').innerText(),/Não foi possível consultar as permissões/);
  assert.equal(await page.evaluate(()=>SCOperationalAccessUI.canOpen('crmScreen')),false);
- await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+ await page.evaluate(()=>{window.SCFullAppSyntheticSeed.online=false;window.dispatchEvent(new Event('offline'));});
  assert.match(await page.locator('#operationalAccessStatus').innerText(),/Sem conexão/);
- await page.evaluate(()=>{window.fetch=window.__visualFetch;window.dispatchEvent(new Event('online'));});
+ await page.evaluate(()=>{window.SCFullAppSyntheticSeed.online=true;window.fetch=window.__visualFetch;window.dispatchEvent(new Event('online'));});
  await page.waitForFunction(()=>SCOperationalAccessUI.storageReady()&&document.body.classList.contains('sc-partner-availability'));
  assert.equal(await page.locator('#agendaBtn').isVisible(),true);assert.equal(await page.locator('#crmBtn').isVisible(),false);
  assert.equal(await page.locator('#agendaBtn').innerText(),'Consultar horários livres');
