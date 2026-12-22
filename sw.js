@@ -2,7 +2,6 @@ const CACHE_NAME = "solar-clean-staging-20261222-unificada-02";
 
 const FILES_TO_CACHE = [
   "./",
-  "./index.html",
   "./manifest.json",
   "./logo.png",
   "./icon-192.svg",
@@ -43,7 +42,7 @@ const FILES_TO_CACHE = [
 
 // Keep one coherent release per controlled client. No account/API data in CacheStorage.
 const STATIC_URLS = new Set(FILES_TO_CACHE.map(file => new URL(file, self.registration.scope).href));
-const ENTRY_URL = new URL("./index.html", self.registration.scope).href;
+const ENTRY_URL = new URL("./", self.registration.scope).href;
 const CACHE_PREFIX = "solar-clean-staging-";
 
 self.addEventListener("install", event => {
@@ -70,7 +69,7 @@ self.addEventListener("fetch", event => {
     const page = new URL(url);
     page.search = "";
     page.hash = "";
-    if (page.href === new URL("./", self.registration.scope).href || page.href === ENTRY_URL) url = ENTRY_URL;
+    if (page.href === ENTRY_URL || page.href === new URL("./index.html", self.registration.scope).href) url = ENTRY_URL;
   }
   if (!STATIC_URLS.has(url)) return;
   event.respondWith((async () => {

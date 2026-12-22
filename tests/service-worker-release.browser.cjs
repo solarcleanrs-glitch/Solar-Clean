@@ -9,6 +9,7 @@ const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname==='/sw.js'){res.setHeader('Content-Type','application/javascript');res.setHeader('Cache-Control','no-store');return res.end(worker.replace(cacheName,rev==='old'?oldCache:nextCache));}
  if(url.pathname==='/api/private'){apiRequests++;res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({synthetic:'private-'+rev}));}
+ if(url.pathname==='/index.html'){res.statusCode=308;res.setHeader('Location','/');return res.end();}
  if(!paths.includes(url.pathname)){res.statusCode=404;return res.end('missing');}
  if(url.pathname==='/'||url.pathname==='/index.html'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><title>'+rev+'</title><body>'+rev+'</body>');}
  res.setHeader('Content-Type','text/plain');res.end(rev+':'+url.pathname);
@@ -25,7 +26,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.evaluate(()=>fetch('/logo.png').then(r=>r.text())),'old:/logo.png');
   assert.equal(await page.evaluate(()=>fetch('/api/private').then(r=>r.json()).then(x=>x.synthetic)),'private-old');
   await ctx.setOffline(true);
-  await page.reload();assert.equal(await page.title(),'old');
+  await page.goto(url+'/index.html?launch=offline');assert.equal(await page.title(),'old');
   assert.equal(await page.evaluate(()=>fetch('/logo.png').then(r=>r.text())),'old:/logo.png');
   assert.equal(await page.evaluate(()=>fetch('/api/private').then(()=>false,()=>true)),true);
   await ctx.setOffline(false);assert.equal(apiRequests,1);
