@@ -33,6 +33,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.equal(await page.locator('#agendaBtn').evaluate(b=>getComputedStyle(b,'::before').maskImage.startsWith('url(')),true);
  assert.equal(await page.evaluate(()=>SCOperationalAccessUI.canOpen('crmScreen')),false);
  await page.locator('#agendaBtn').click();await page.locator('#fieldAgendaScreen').waitFor({state:'visible',timeout:10000});
+ // Reproduce hosted offline/failed access path without a real external network.
+ await page.evaluate(async()=>{window.__visualFetch=window.fetch;window.fetch=(...args)=>String(args[0]).endsWith('/sc_acesso_operacional')?Promise.reject(new TypeError('Failed to fetch')):window.__visualFetch(...args);await SCOperationalAccessUI.refresh();});
+ await page.locator('#home').waitFor({state:'visible'});
+ assert.equal(await page.evaluate(()=>SCOperationalAccessUI.current()),null);
+ for(const id of ['newBtn','historyBtn','crmBtn','adminBtn','agendaBtn','settingsBtn','accountDraftPanel','accountStorageNotice'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
+ for(const id of ['loginBtn','installBtn'])assert.equal(await page.locator('#'+id).isVisible(),true,id);
+ assert.match(await page.locator('#operationalAccessStatus').innerText(),/Não foi possível consultar as permissões/);
+ assert.equal(await page.evaluate(()=>SCOperationalAccessUI.canOpen('crmScreen')),false);
+ await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+ assert.match(await page.locator('#operationalAccessStatus').innerText(),/Sem conexão/);
+ await page.evaluate(()=>{window.fetch=window.__visualFetch;window.dispatchEvent(new Event('online'));});
+ await page.waitForFunction(()=>SCOperationalAccessUI.storageReady()&&document.body.classList.contains('sc-partner-availability'));
+ assert.equal(await page.locator('#agendaBtn').isVisible(),true);assert.equal(await page.locator('#crmBtn').isVisible(),false);
+ assert.equal(await page.locator('#agendaBtn').innerText(),'Consultar horários livres');
  assert.deepEqual(errors,[]);
  // Host boundary, intercepted synthetic page, never connects to a real host.
  const outside=await browser.newPage();await outside.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<body></body>'}));
@@ -41,5 +55,5 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await outside.addScriptTag({path:path.resolve('lib/operational-access-ui.js')});
  assert.equal(await outside.locator('#scHomeVisualPrototype').count(),0);
  assert.equal(await outside.locator('body').evaluate(b=>b.classList.contains('sc-home-visual')),false);
- console.log('PASS: 320–1366px, icons, keyboard focus, print, manager and partner navigation, non-test lookalike hostname excluded');
+ console.log('PASS: 320–1366px, icons, keyboard focus, print, manager and partner navigation, offline denial with neutral home, reconnect, non-test lookalike hostname excluded');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
