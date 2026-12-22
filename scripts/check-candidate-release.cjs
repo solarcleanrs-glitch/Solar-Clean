@@ -7,8 +7,8 @@ for(const flag of ['PILOT_ENABLED','PARTNER_AGENDA_ENABLED']){
  assert.match(integration,new RegExp('const '+flag+'=false;'),flag+' must remain dormant');
  assert.equal((integration.match(new RegExp('const '+flag+'=','g'))||[]).length,1);
 }
-assert.match(sw,/solar-clean-staging-20261222-unificada-05/);
-assert.match(read('lib/operational-access-ui.js'),/20261222-unificada-05/);
+assert.match(sw,/solar-clean-staging-20261222-unificada-06/);
+assert.match(read('lib/operational-access-ui.js'),/20261222-unificada-06/);
 assert.match(index,/homologNotice/);
 const cache=JSON.parse(sw.match(/const FILES_TO_CACHE = (\[[\s\S]*?\]);/)[1]);
 assert.equal(new Set(cache).size,cache.length);
