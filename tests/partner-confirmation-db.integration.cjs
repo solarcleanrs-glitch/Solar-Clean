@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),fixture=require('./helpers/field-inspection-fixture.cjs');
 (async()=>{const {db,id,as}=await fixture();try{
- for(const f of ['horarios_livres','regras_duracao','solicitacoes_parceiros','confirmacao_parceiros'])await db.exec(fs.readFileSync('supabase/rehearsals/20261221_'+f+'_STAGING_PROPOSAL.sql','utf8'));
+ for(const f of ['horarios_livres','regras_duracao','solicitacoes_parceiros','confirmacao_parceiros','agenda_parceiro'])await db.exec(fs.readFileSync('supabase/rehearsals/20261221_'+f+'_STAGING_PROPOSAL.sql','utf8'));
  const date=(await db.query("select ((now() at time zone 'America/Sao_Paulo')::date+7)::text d,extract(isodow from (now() at time zone 'America/Sao_Paulo')::date+7)::int dow")).rows[0];
  const yes=(await db.query("select id from sc_parceiros where nome='YES'")).rows[0].id,elysia=(await db.query("select id from sc_parceiros where nome='Elysia'")).rows[0].id;
  await db.query("insert into sc_acessos(user_id,papel,parceiro_id,ativo) values($1,'parceiro_horarios',$2,true),($3,'parceiro_horarios',$4,true)",[id(2),yes,id(3),elysia]);
@@ -48,8 +48,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),fixture=require
  await assert.rejects(db.query("update sc_horarios_operacao set margem_min=45 where unidade='RS'"),/Margem conflita/);
  let row=(await db.query("select e.client_key,e.placas,e.status,s.parceiro_id from agenda_eventos e join sc_clientes_escopos s on s.id=e.sc_escopo_id where e.id=$1",[confirmed.agenda_id])).rows[0];
  assert.equal(row.parceiro_id,yes);assert.equal(row.placas,10);assert.equal(row.status,'Agendado');assert.equal(row.client_key,'solicitacao:'+req.id);
- await as(2);assert.equal((await list())[0].estado,'confirmada');assert.ok(!('agenda_id' in (await list())[0]));assert.equal((await list()).length,1);
- await as(3);assert.equal((await list())[0].estado,'pendente');
+ await as(2);const calendar=(await db.query("select * from sc_agenda_parceiro('RS',$1,$1)",[date.d])).rows;assert.equal(calendar.length,1);assert.equal(calendar[0].cliente,'Cliente fictício YES');assert.equal(calendar[0].hora,'10:30:00');assert.equal((await list())[0].estado,'confirmada');assert.ok(!('agenda_id' in (await list())[0]));assert.equal((await list()).length,1);
+ await as(3);assert.equal((await db.query("select * from sc_agenda_parceiro('RS',$1,$1)",[date.d])).rows.length,0);assert.equal((await list())[0].estado,'pendente');
  await as(4);assert.equal((await reject(another.id)).estado,'recusada');await assert.rejects(confirm(another.id),/não está pendente/);
  await db.exec('reset role');assert.equal((await db.query("select count(*)::int n from sc_clientes_escopos where legacy_client_key like 'solicitacao:%'")).rows[0].n,1);
  await db.exec('reset role;set role anon');await assert.rejects(list(),/permission denied/);

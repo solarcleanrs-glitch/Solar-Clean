@@ -14,6 +14,7 @@ on:
       - homologacao/20261221-confirmacao-parceiros
       - homologacao/20261221-backup-restauracao
       - homologacao/20261221-auditoria-acesso
+      - homologacao/20261222-agenda-parceiros
   workflow_dispatch:
 permissions:
   contents: read
@@ -44,6 +45,7 @@ jobs:
           node tests/smart-schedule.test.cjs
           node tests/partner-requests.test.cjs
           node tests/partner-requests-integration.test.cjs
+          node tests/partner-agenda.test.cjs
           node tests/duration-rules.test.cjs
           node tests/route-assistant.test.mjs
           node tests/crm-whatsapp.test.cjs

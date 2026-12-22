@@ -1,0 +1,23 @@
+'use strict';
+const assert=require('node:assert/strict'),api=require('../lib/partner-requests-integration.js');
+(async()=>{
+ const today='2026-12-21',p={actor:'00000000-0000-4000-8000-000000000001',revision:'r1',role:'parceiro_horarios',units:['RS'],capabilities:{agenda_read:true}};
+ const row={data:today,hora:'08:00:00',duracao_min:60,cliente:'Fictício',cidade:'Canoas',placas:10,unidade:'RS',status:'Agendado'};
+ let calls=0,session=true,response=[row],ok=true;
+ const c={url:'https://zzphucuiqhzrilrddxnf.supabase.co',hostname:'preview.solar-clean-testes-crm.pages.dev',profile:p,headers:{Authorization:'Bearer synthetic'},check(){if(!session)throw Error('changed');},fetch:async(url,opt)=>{calls++;assert.equal(url,c.url+'/rest/v1/rpc/sc_agenda_parceiro');assert.equal(opt.method,'POST');assert.deepEqual(JSON.parse(opt.body),{p_unidade:'RS',p_inicio:today,p_fim:today});return {ok,status:403,json:async()=>response};}};
+ const list=(ctx=c,unit='RS',start=today,end=today)=>api.listAgenda(ctx,unit,start,end,today);
+ assert.deepEqual(await list(),[row]);assert.equal(calls,1);
+ await assert.rejects(list(c,'SC'),/Acesso/);await assert.rejects(list({...c,url:'https://beeucewgvktmahoidhrg.supabase.co'}),/Acesso/);await assert.rejects(list({...c,hostname:'solar-clean-testes-crm.pages.dev.example.invalid'}),/Acesso/);
+ await assert.rejects(list({...c,profile:{...p,role:'gestor'}}),/Acesso/);await assert.rejects(list({...c,headers:{}}),/Acesso/);
+ await assert.rejects(list(c,'RS','2026-12-20',today),/31 dias/);await assert.rejects(list(c,'RS',today,'2027-02-01'),/31 dias/);assert.equal(calls,1);
+ response=[{...row,telefone:'private'}];await assert.rejects(list(),/incompatível/);
+ response=[{...row,unidade:'SC'}];await assert.rejects(list(),/incompatível/);
+ response=Array(201).fill(row);await assert.rejects(list(),/intervalo menor/);
+ response=[row];ok=false;await assert.rejects(list(),/HTTP 403/);ok=true;
+ session=false;await assert.rejects(list(),/changed/);
+ let mounts=0;const deps={enabled:false,hostname:c.hostname,online:()=>true,ready:()=>true,config:()=>({url:c.url}),profile:()=>p,actor:()=>p.actor,generation:()=>1,headers:()=>c.headers,fetch:c.fetch,host:{},mount:()=>{mounts++;return {update(){},clear(){}}}};
+ api.installAgenda(deps).updateAccess();assert.equal(mounts,0);
+ api.installAgenda({...deps,enabled:true,profile:()=>({...p,role:'gestor',capabilities:{agenda_read:true,agenda_manage:true}})});assert.equal(mounts,0);
+ api.installAgenda({...deps,enabled:true});assert.equal(mounts,1);
+ console.log('PASS: partner agenda API scope, range, strict projection, limit, failures, dormant gating');
+})().catch(e=>{console.error(e);process.exitCode=1;});
