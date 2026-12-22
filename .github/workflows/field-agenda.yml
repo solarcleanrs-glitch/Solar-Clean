@@ -2,7 +2,7 @@ name: Validar consulta de campo por unidade
 on:
   pull_request:
   push:
-    branches: [feature/crm-whatsapp-recorrencia-20261028, homologacao/20261221-integracao, homologacao/20261221-agenda-inteligente, homologacao/20261221-rotas-ia, homologacao/20261221-duracao-servicos, homologacao/20261221-correcoes-browser, homologacao/20261221-acesso-parceiros, homologacao/20261221-migracao-segura, homologacao/20261221-solicitacoes-parceiros, homologacao/20261221-confirmacao-parceiros, homologacao/20261221-backup-restauracao]
+    branches: [feature/crm-whatsapp-recorrencia-20261028, homologacao/20261221-integracao, homologacao/20261221-agenda-inteligente, homologacao/20261221-rotas-ia, homologacao/20261221-duracao-servicos, homologacao/20261221-correcoes-browser, homologacao/20261221-acesso-parceiros, homologacao/20261221-migracao-segura, homologacao/20261221-solicitacoes-parceiros, homologacao/20261221-confirmacao-parceiros, homologacao/20261221-backup-restauracao, homologacao/20261221-auditoria-acesso]
   workflow_dispatch:
 permissions:
   contents: read
@@ -97,6 +97,14 @@ jobs:
       - run: python3 tests/partner-confirmation-concurrency.py
         env:
           SC_DISPOSABLE_PG: '1'
+      - name: Auditar acesso e tabelas sob perfis sintéticos somente leitura
+        env:
+          PGPASSWORD: synthetic-ci-only
+          PGCONNECT_TIMEOUT: '3'
+        run: |
+          test "$(psql -X -h 127.0.0.1 -p 55432 -U postgres -d solar_confirmation_ci -At -c 'select current_database()')" = solar_confirmation_ci
+          psql -X -h 127.0.0.1 -p 55432 -U postgres -d solar_confirmation_ci -v ON_ERROR_STOP=1 -f supabase/rehearsals/20261221_auditoria_acesso_READ_ONLY.sql
+          psql -X -h 127.0.0.1 -p 55432 -U postgres -d solar_confirmation_ci -v ON_ERROR_STOP=1 -f supabase/rehearsals/20261221_auditoria_tabelas_READ_ONLY.sql
       - run: python3 tests/backup-postgres-restore.py
         env:
           SC_DISPOSABLE_PG: '1'
