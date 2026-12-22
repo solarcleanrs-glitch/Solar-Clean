@@ -1,4 +1,4 @@
-const CACHE_NAME = "solar-clean-staging-20261222-unificada-06";
+const CACHE_NAME = "solar-clean-staging-20261222-unificada-07";
 
 const FILES_TO_CACHE = [
   "./",

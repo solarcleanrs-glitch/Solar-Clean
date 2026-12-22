@@ -8,7 +8,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
  for(const name of ['partner-requests.js','partner-requests-ui.js'])await page.addScriptTag({path:path.resolve('lib',name)});
  await page.evaluate(()=>{
   const id='00000000-0000-4000-8000-000000000002',rid='00000000-0000-4000-8000-000000000040';
-  const slot={data:'2027-01-10',hora:'10:30:00',duracao_min:60};
+  const slot={data:SCPartnerRequests.defaultPeriod().start,hora:'10:30:00',duracao_min:60};
   window.calls=[];window.failOnce=true;window.role='parceiro_horarios';window.actor=id;window.delayOptions=false;
   window.getContext=()=>({url:'https://zzphucuiqhzrilrddxnf.supabase.co',hostname:'76e1cd47.solar-clean-testes-crm.pages.dev',profile:{actor:window.actor,revision:'r1',role:window.role,units:['RS']},headers:{Authorization:'Bearer '+window.actor},check(){},fetch:async(url,opts)=>{
    const body=JSON.parse(opts.body);window.calls.push({url,body});let data;
@@ -22,8 +22,9 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
   window.panel=SCPartnerRequestsUI.mount(document.getElementById('host'),window.getContext);
  });
  const field=k=>page.locator('[data-field="'+k+'"]'),action=k=>page.locator('[data-action="'+k+'"]'),status=page.locator('[data-section="status"]');
- await field('name').fill('Fictício');await field('city').fill('Canoas');await field('address').fill('Endereço fictício');await field('plates').fill('10');await field('start').fill('2027-01-10');await field('end').fill('2027-01-12');
- await action('options').click();await page.getByRole('button',{name:'10/01/2027 · 10:30 · 60 min'}).click();
+ await field('name').fill('Fictício');await field('city').fill('Canoas');await field('address').fill('Endereço fictício');await field('plates').fill('10');const period=await page.evaluate(()=>SCPartnerRequests.defaultPeriod());assert.equal(await field('start').inputValue(),period.start);assert.equal(await field('end').inputValue(),period.end);assert.equal(await field('end').getAttribute('max'),period.max);
+ await field('start').fill('2000-01-01');await field('end').fill('2000-01-02');await action('options').click();assert.match(await status.textContent(),/próximos 60 dias/);assert.equal(await page.evaluate(()=>window.calls.length),0);await field('start').fill(period.start);await field('end').fill(period.end);
+ await action('options').click();await page.getByRole('button',{name:period.start.split('-').reverse().join('/')+' · 10:30 · 60 min'}).click();
  await action('send').click();try{await action('retry').waitFor({state:'visible',timeout:5000});}catch(e){throw Error('Retry not visible; status: '+await status.textContent());}assert.ok(await field('name').isDisabled());
  await action('list').click();await page.getByText('CLIENTE FICTÍCIO · YES').waitFor();assert.match(await status.textContent(),/Envio não confirmado/);assert.ok(await action('retry').isVisible());
  await action('retry').click();await page.waitForFunction(()=>document.querySelector('[data-section=status]').textContent.includes('Solicitação registrada'));
@@ -34,7 +35,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
  await field('state').selectOption('recusada');await action('list').click();await page.getByText('Nenhuma solicitação nesta situação.').waitFor();
  await page.evaluate(()=>{window.delayOptions=true;});await action('options').click();await page.waitForFunction(()=>typeof window.releaseOptions==='function');
  await page.evaluate(()=>{window.actor='00000000-0000-4000-8000-000000000003';window.panel.update();window.releaseOptions();});
- await page.waitForTimeout(100);assert.equal(await page.getByText('CLIENTE FICTÍCIO · YES').count(),0);assert.equal(await field('name').inputValue(),'');assert.equal(await page.locator('[data-section=slots] button').count(),0);
+ await page.waitForTimeout(100);assert.equal(await page.getByText('CLIENTE FICTÍCIO · YES').count(),0);assert.equal(await field('name').inputValue(),'');assert.equal(await field('start').inputValue(),period.start);assert.equal(await page.locator('[data-section=slots] button').count(),0);
  await page.evaluate(()=>{window.role='gestor';window.actor='00000000-0000-4000-8000-000000000001';window.panel.update();});
  assert.equal(await field('name').isVisible(),false);assert.equal(await field('state').inputValue(),'pendente');await action('list').click();await page.getByText('CLIENTE FICTÍCIO · YES').waitFor();await page.getByRole('button',{name:'Confirmar novo serviço na agenda'}).waitFor();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Recusar solicitação'}).click();await page.waitForFunction(()=>document.querySelector('[data-section=status]').textContent.includes('Recusa registrada'));
