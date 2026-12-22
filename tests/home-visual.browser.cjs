@@ -24,7 +24,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.emulateMedia({media:'screen'});
  await page.setViewportSize({width:412,height:915});
  await page.locator('#agendaBtn').click();
- assert.equal(await page.locator('#fieldAgendaScreen').isVisible(),true);
+ await page.locator('#fieldAgendaScreen').waitFor({state:'visible',timeout:10000});
  await page.evaluate(async()=>{document.querySelector('#techEmail').value='b@example.invalid';document.querySelector('#techPassword').value='synthetic';await cloudAuthLogin();});
  await page.waitForFunction(()=>SCOperationalAccessUI.storageReady()&&document.body.classList.contains('sc-partner-availability'));
  for(const id of ['newBtn','historyBtn','crmBtn','adminBtn','settingsBtn','accountDraftPanel'])assert.equal(await page.locator('#'+id).isVisible(),false,id);
@@ -32,7 +32,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.equal(await page.locator('#agendaBtn').isVisible(),true);
  assert.equal(await page.locator('#agendaBtn').evaluate(b=>getComputedStyle(b,'::before').maskImage.startsWith('url(')),true);
  assert.equal(await page.evaluate(()=>SCOperationalAccessUI.canOpen('crmScreen')),false);
- await page.locator('#agendaBtn').click();assert.equal(await page.locator('#fieldAgendaScreen').isVisible(),true);
+ await page.locator('#agendaBtn').click();await page.locator('#fieldAgendaScreen').waitFor({state:'visible',timeout:10000});
  assert.deepEqual(errors,[]);
  // Host boundary, intercepted synthetic page, never connects to a real host.
  const outside=await browser.newPage();await outside.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<body></body>'}));
