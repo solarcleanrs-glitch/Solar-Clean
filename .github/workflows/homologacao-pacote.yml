@@ -12,6 +12,7 @@ on:
       - homologacao/20261221-migracao-segura
       - homologacao/20261221-solicitacoes-parceiros
       - homologacao/20261221-confirmacao-parceiros
+      - homologacao/20261221-backup-restauracao
   workflow_dispatch:
 permissions:
   contents: read
@@ -78,6 +79,7 @@ jobs:
           node tests/settlement-api.test.cjs
           node tests/settlement-journal.test.cjs
           node tests/settlement-ui.test.cjs
+          node tests/backup-postgres-check.test.cjs
           node tests/backup-local.test.cjs
           node tests/backup-recovery.test.cjs
           node tests/google-history-review.test.cjs
