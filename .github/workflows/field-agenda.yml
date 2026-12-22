@@ -30,6 +30,7 @@ jobs:
       - run: NODE_PATH=./tests/browser/node_modules node tests/partner-agenda.browser.cjs
       - run: NODE_PATH=./tests/browser/node_modules node tests/home-visual.browser.cjs
       - run: NODE_PATH=./tests/browser/node_modules node tests/partner-agenda-full.browser.cjs
+      - run: NODE_PATH=./tests/browser/node_modules node tests/service-worker-release.browser.cjs
   field-agenda:
     runs-on: ubuntu-latest
     steps:
