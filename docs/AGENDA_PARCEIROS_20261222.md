@@ -14,3 +14,5 @@ Solicitação do Régis: cada parceiro consulta clientes e serviços de suas pr�
 
 ## Próximo ajuste incremental (22/12)
 Atalhos Hoje e Amanhã, além de 7/14/30 dias e datas customizadas; calculados no fuso de São Paulo. Mudança de período limpa resultados anteriores, consulta somente mediante clique. Regressão sintética confirma datas enviadas e que a alternância não exibe resultado antigo. Nenhuma ativação de piloto/DDL; restore real continua pendente.
+
+Revisão 05: commit 8d6b5e28066e035044247acac1c396d9950e0f07; pacote [51077706538](https://github.com/solarcleanrs-glitch/Solar-Clean/actions/runs/51077706538) e regressões [51077705992](https://github.com/solarcleanrs-glitch/Solar-Clean/actions/runs/51077705992) concluídos com sucesso. Cache versionado; flags continuam false. Preview 05 não confirmado no painel. Nenhuma mudança no banco, nem uso de dados reais em fixture.
