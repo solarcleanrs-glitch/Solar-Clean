@@ -1,9 +1,12 @@
-const CACHE_NAME = "solar-clean-staging-20261222-partner-agenda-dormant";
+const CACHE_NAME = "solar-clean-staging-20261222-unificada-01";
 
 const FILES_TO_CACHE = [
   "./",
   "./index.html",
   "./manifest.json",
+  "./logo.png",
+  "./icon-192.svg",
+  "./icon-512.svg",
   "./contact-export.js",
   "./lib/contact-export-ui.js",
   "./lib/smart-schedule.js",
