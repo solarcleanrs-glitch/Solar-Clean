@@ -57,13 +57,18 @@ for table in table_names:
 
 catalog = [
     f"""select n.nspname,c.relname,c.relkind,c.relrowsecurity,c.relforcerowsecurity,
-             c.relacl::text,pg_get_userbyid(c.relowner)
+             (select string_agg(a::text,',' order by a::text)
+              from aclexplode(coalesce(c.relacl,acldefault(
+                  case when c.relkind='S' then 'S'::"char" else 'r'::"char" end,c.relowner))) a),
+             pg_get_userbyid(c.relowner)
         from pg_class c join pg_namespace n on n.oid=c.relnamespace
         where n.nspname in {schemas} and c.relkind in ('r','p','S','v','m')
         order by 1,2""",
     f"select * from pg_policies where schemaname in {schemas} order by schemaname,tablename,policyname",
     f"""select n.nspname,p.proname,pg_get_function_identity_arguments(p.oid),
-        pg_get_functiondef(p.oid),p.proacl::text,pg_get_userbyid(p.proowner)
+        pg_get_functiondef(p.oid),(select string_agg(a::text,',' order by a::text)
+            from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a),
+        pg_get_userbyid(p.proowner)
         from pg_proc p join pg_namespace n on n.oid=p.pronamespace
         where n.nspname in {schemas} and p.prokind in ('f','p','w') order by 1,2,3""",
     f"""select n.nspname,c.relname,t.tgname,pg_get_triggerdef(t.oid)
@@ -71,8 +76,14 @@ catalog = [
         join pg_namespace n on n.oid=c.relnamespace
         where n.nspname in {schemas} and not t.tgisinternal order by 1,2,3""",
 ]
-for stmt in catalog:
-    assert query(source, stmt).stdout == query(target, stmt).stdout, "catalog drift"
+for i, stmt in enumerate(catalog):
+    before, after = query(source, stmt).stdout, query(target, stmt).stdout
+    if before != after:
+        # Synthetic fixture only: identify the first differing catalogue line.
+        import difflib
+        diff = list(difflib.unified_diff(before.decode().splitlines(),
+                                        after.decode().splitlines(), n=1))
+        raise AssertionError(f"catalog drift section {i}: " + "\\n".join(diff[:20]))
 
 def actor(n):
     return f"set request.jwt.claim.sub='00000000-0000-4000-8000-{n:012d}'; set role authenticated;"
