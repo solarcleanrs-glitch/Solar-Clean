@@ -36,3 +36,5 @@ CI revisão 06: commit f57fc6ea8cd3324c03ed47b6a387b200cedcbda6, [pacote 5109207
 
 ## Candidata 07 — período de solicitação
 Período sugerido de hoje até 13 dias depois no calendário de Brasília (14 dias inclusivos). Consulta de até 31 dias inclusivos e horizonte máximo de 60 dias; datas inválidas rejeitadas antes da rede. A consulta envia apenas parâmetros de serviço, unidade e período, sem dados pessoais do cliente. O reenvio preserva o identificador e não reaplica o limite temporal de consulta, pois o servidor decide a idempotência. Flags continuam false, nenhuma alteração SQL; CI e preview pendentes de evidência.
+
+CI revisão 07: commit 3733beeed6abfe8732ef31ec739c716964307341, [pacote 51096092691](https://github.com/solarcleanrs-glitch/Solar-Clean/actions/runs/51096092691) e [regressões 51096092584](https://github.com/solarcleanrs-glitch/Solar-Clean/actions/runs/51096092584) concluídos com sucesso. Teste local de API, PostgreSQL sintético, concorrência, isolamento, 13 suites Chromium e empacotamento aprovados; nenhum teste real de restauração do dump de produção nem de preview hospedado desta revisão. Flags mantidas false.
