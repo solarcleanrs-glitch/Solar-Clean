@@ -33,7 +33,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    document.querySelector('#conflictReviewRows').innerHTML='<tr><td>PRIVATE A</td></tr>';document.querySelector('#conflictReviewDetails').classList.remove('hidden');
   });
   const login=async email=>{await page.evaluate(async email=>{document.querySelector('#techEmail').value=email;document.querySelector('#techPassword').value='synthetic';await cloudAuthLogin();},email);await page.waitForFunction(()=>SCOperationalAccessUI.storageReady());await page.evaluate(()=>updateDashboard());};
+  await page.evaluate(()=>{document.querySelector('#techName').value='Conta anterior';window.__techSignatureData='stale-signature';});
   await login('b@example.invalid');
+  assert.deepEqual(await page.evaluate(()=>[currentTech().name,currentTech().signature,activeTechnician(),reportTechnician('a@example.invalid')]),['b@example.invalid','','b@example.invalid','Responsável a confirmar']);
   const B=await page.evaluate(async()=>({visits:await dbAll(),agenda:agendaLocal(),crm:scopedLocalGet('solarCleanCrmMeta'),photos:window.__pendingPhotos.length,form:document.querySelector('#cliente').value,finance:document.querySelector('#agendaValorCobrado').value,editor:window.__agendaFinanceEventId,cache:agendaCache.length,drafts:getAppDraftController().list().length}));
   assert.deepEqual(B,{visits:[],agenda:[],crm:null,photos:0,form:'',finance:'',editor:'',cache:0,drafts:0});
   assert.equal(await page.locator('#agendaFinanceEditor').isVisible(),false);

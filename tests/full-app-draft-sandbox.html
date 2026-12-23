@@ -70,6 +70,17 @@ h2{font-size:20px;margin:0 0 12px}.muted{color:var(--muted)}.section{margin-top:
 .photo-card img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}
 #rPhotos .photo-card img{object-fit:contain;background:#fff}
 #report td,#rObs{overflow-wrap:anywhere}
+@page{size:A4 portrait;margin:12mm}
+@media print{
+ #report{font-size:10pt;line-height:1.22;overflow-wrap:anywhere}
+ #report td{padding:4px 5px}
+ #report h2{font-size:13pt;margin:9px 0 5px}
+ #report p{margin:5px 0}
+ #report .rhead{padding-bottom:6px}
+ #report .photo-card img{object-fit:contain}
+ #report .photo-card{break-inside:avoid}
+ #report .sig{break-inside:avoid}
+}
 @media print{#report tr,#report .sig{break-inside:avoid}#report h2{break-after:avoid}}
 .photo-remove{position:absolute;right:12px;top:12px;width:34px;height:34px;min-height:34px;padding:0;border-radius:999px;background:#fff;font-size:18px;line-height:1}
 .photo-category{font-weight:700;color:var(--text);margin-top:5px}
@@ -1147,7 +1158,7 @@ valorRecebido:Number($("#valorRecebido").value||0),
     dps:radio('dps'), qtdDps:$('#qtdDps').value||'', modeloDps:$('#modeloDps').value||'',
     invStatus:radio('invStatus'), invInternet:radio('invInternet'), erroInv:$('#erroInv').value||'',
     showGeneration, antes:a, depois:d, limpeza:radio('limpeza'), retorno:radio('retorno'), obs:$('#obs').value||'',
-    pct:(showGeneration&&a)?(((d-a)/a)*100):null, tecnico:(currentTech()?.name||currentTech()?.email||'Não identificado'), tecnicoEmail:(currentTech()?.email||''), techSignature:(currentTech()?.signature||''), photos:window.__pendingPhotos||[], clientSignature:window.__signatureData||'', signatureAt:window.__signatureData?(window.__signatureAt||new Date().toISOString()):'', cloudId:null, syncStatus:'pending', updatedAt:new Date().toISOString()
+    pct:(showGeneration&&a)?(((d-a)/a)*100):null, tecnico:activeTechnician(), tecnicoEmail:(currentTech()?.email||''), techSignature:(currentTech()?.signature||''), photos:window.__pendingPhotos||[], clientSignature:window.__signatureData||'', signatureAt:window.__signatureData?(window.__signatureAt||new Date().toISOString()):'', cloudId:null, syncStatus:'pending', updatedAt:new Date().toISOString()
   };
 }
 function resetForm(){
@@ -1190,7 +1201,7 @@ function renderReport(r){
   const total=p&&w?((p*w)/1000).toFixed(2):'—',dif=(a||d)?(d-a).toFixed(2):'—',pct=a?(((d-a)/a)*100).toFixed(1):'—';
   const dpsText=r.dps==='Utilizadas'?`${r.dps} — ${r.qtdDps||'—'} un. — ${r.modeloDps||'modelo não informado'}`:(r.dps||'Não informado');
   $('#rEmpresa').textContent=$('#empresa').value||'Solar Clean'; $('#rCompanyLine').textContent=companyLine(); $('#rDate').textContent=r.dateLabel||new Date(r.createdAt).toLocaleDateString('pt-BR');
-  $('#rCliente').textContent=r.cliente||'Não informado'; $('#rTelefone').textContent=r.telefone||'Não informado'; $('#rCidade').textContent=r.cidade||'Não informado'; $('#rEndereco').textContent=r.endereco||'Não informado'; $('#rTecnico').textContent=r.tecnico||'Não identificado';
+  $('#rCliente').textContent=r.cliente||'Não informado'; $('#rTelefone').textContent=r.telefone||'Não informado'; $('#rCidade').textContent=r.cidade||'Não informado'; $('#rEndereco').textContent=r.endereco||'Não informado'; $('#rTecnico').textContent=reportTechnician(r.tecnico);
   $('#rPlacas').textContent=p||'Não informado'; $('#rPotPlaca').textContent=w?`${w} W`:'Não informado'; $('#rPotTotal').textContent=total==='—'?'Não calculado':`${total} kWp`; $('#rMarcaPlaca').textContent=r.marcaPlaca||'Não informado'; $('#rInv').textContent=[r.marcaInv,r.modeloInv].filter(Boolean).join(' — ')||'Não informado'; $('#rTelhado').textContent=r.telhado||'Não informado';
   $('#rSujeira').textContent=r.sujeira||'Não informado'; $('#rSujidades').textContent=(r.sujidades&&r.sujidades.length?r.sujidades.join(', '):'Nenhuma'); $('#rEstrutura').textContent=r.estrutura||'Não informado'; $('#rDps').textContent=dpsText; $('#rInvStatus').textContent=(r.invStatus||'Não informado')+(r.erroInv?` — ${r.erroInv}`:''); $('#rInvInternet').textContent=r.invInternet||'Não verificado';
   document.querySelectorAll('.generationReportRow').forEach(row=>row.classList.toggle('hidden',!showGeneration));
@@ -3978,6 +3989,17 @@ if(window.__agendaSourceId){
 
 
 /* ---------- Supabase Auth (opcional) ---------- */
+function reportTechnician(value){
+  const name=String(value||'').trim();
+  if(!name)return 'Não identificado';
+  if(name.includes('@')&&name.toLowerCase()!==String(currentTech()?.email||'').trim().toLowerCase())return 'Responsável a confirmar';
+  return name;
+}
+function activeTechnician(){
+  const t=currentTech(),name=String(t?.name||'').trim();
+  if(t?.cloud&&appDraftEnabled()&&(!t.actorId||t.actorId!==appDraftContext().actor||name.includes('@')))return t.email||'Não identificado';
+  return name||t?.email||'Não identificado';
+}
 async function cloudAuthLogin(){
   const c=cloudConfig(),email=$('#techEmail').value.trim(),password=$('#techPassword').value;
   if(!cloudReady())throw new Error('Configure primeiro a URL e a Anon Key do Supabase em Dados da empresa.');
@@ -3994,11 +4016,19 @@ async function cloudAuthLogin(){
   const data=await res.json();
   loginGuard();
   if(!data.access_token||!data.refresh_token)throw new Error('Resposta de login incompleta.');
+  const isolated=typeof appDraftEnabled==='function'&&appDraftEnabled();
+  const previous=currentTech(),previousActor=isolated?appDraftContext().actor:'';
+  const verified=String(data.user?.email||email).trim().toLowerCase();
+  if(verified!==email.toLowerCase())throw Error('Conta diferente da informada.');
   const finishDraftChange=typeof prepareAppDraftAccountChange==='function'?prepareAppDraftAccountChange():()=>{};
   localStorage.setItem('solarCleanAccessToken',data.access_token||'');
   localStorage.setItem('solarCleanRefreshToken',data.refresh_token||'');
-  const signature=(typeof appDraftEnabled==='function'&&appDraftEnabled()&&String(currentTech()?.email||'').toLowerCase()!==email.toLowerCase())?'':(window.__techSignatureData||currentTech()?.signature||'');
-  setTech({name:$('#techName').value.trim()||email,email,cloud:true,signature});
+  const actorId=isolated?appDraftContext().actor:'';
+  const same=!!actorId&&actorId===previousActor&&previous?.cloud&&previous.actorId===actorId&&previous.email?.toLowerCase()===verified;
+  const typed=$('#techName').value.trim();
+  const name=isolated?((same||!previous)&&typed&&!typed.includes('@')?typed:verified):(typed||email);
+  const signature=isolated&&!same?'':(window.__techSignatureData||previous?.signature||'');
+  setTech({name,email:isolated?verified:email,cloud:true,signature,...(isolated?{actorId}:{})});
   finishDraftChange();
   return true;
   }catch(error){
@@ -4036,7 +4066,7 @@ $('#agendaBtn').onclick=async()=>{await renderAgenda();show('agendaScreen')};
 $('#adminBtn').onclick=async()=>{await renderAdmin();show('adminScreen')};
 $('#loginBtn').onclick=()=>{
   const t=currentTech();
-  $('#techName').value=t?.name||'';
+  $('#techName').value=t?activeTechnician():'';
   $('#techEmail').value=t?.email||'';
   window.__techSignatureData=t?.signature||'';
   show('loginScreen');
@@ -4072,7 +4102,7 @@ if(techSigCanvas){
 }
 $('#clearTechSignature').onclick=()=>clearTechSignaturePad(true);
 setTimeout(prepareSignatureCanvas,0);
-$('#generateBtn').onclick=generateAndSave; $('#printBtn').onclick=()=>{try{if(typeof currentReportSessionGuard==='function')currentReportSessionGuard();window.print();}catch(e){alert(e.message);}};
+$('#generateBtn').onclick=generateAndSave; $('#printBtn').onclick=()=>{try{if(typeof currentReportSessionGuard==='function')currentReportSessionGuard();if([...document.querySelectorAll('#report img[src]')].some(i=>!i.complete||!i.naturalWidth))throw Error('Aguarde o carregamento das imagens antes de imprimir.');window.print();}catch(e){alert(e.message);}};
 $('#saveCompany').onclick=saveCompany; $('#useLocalTech').onclick=()=>{
   if(appDraftEnabled()){$('#loginStatus').textContent='Com armazenamento por conta, entre com e-mail e senha na nuvem.';return;}
   const name=$('#techName').value.trim();

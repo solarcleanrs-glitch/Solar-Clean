@@ -64,6 +64,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  assert.match(await page.locator('#fieldInspectionStatus').innerText(),/^1 vistoria/);
  const created=await page.evaluate(async()=>{const row=(await dbAll())[0];return {count:(await dbAll()).length,phase:row.syncStatus,revision:row.baseRevision,ops:window.__fieldTest.operations.size,objects:window.__fieldTest.objects.size,posts:window.__fieldTest.storagePosts,private:row.obs,amount:row.valorCobrado};});
  assert.deepEqual(created,{count:1,phase:'synced',revision:1,ops:1,objects:2,posts:2,private:undefined,amount:undefined});
+ await page.locator('#fieldInspectionRows').getByRole('button',{name:'Abrir PDF sem editar'}).click();
+ await page.locator('#reportScreen').waitFor({state:'visible',timeout:6000});
+ await checkReport(page,12);
+ assert.deepEqual(await page.evaluate(()=>[window.__fieldTest.current.revision,window.__fieldTest.operations.size,window.__fieldTest.storagePosts,(document.querySelector('#report').innerText.includes('PRIVATE SERVER NOTE'))]),[1,1,2,false]);
+ await page.locator('#backReport').click();
  await page.locator('#fieldAgendaRows').getByRole('button',{name:'Editar vistoria',exact:true}).click();await page.locator('#formScreen').waitFor({state:'visible'});assert.equal(await page.locator('#placas').inputValue(),'12');await page.locator('#nextStep').click();await page.locator('#placas').fill('13');for(let i=0;i<4;i++)await page.locator('#nextStep').click();await page.locator('#generateBtn').click();await page.locator('#reportScreen').waitFor({state:'visible'});await page.waitForFunction(()=>!generateAndSaveRunning);
  assert.equal(await page.locator('#reportScreen').isVisible(),true);assert.equal(await page.evaluate(()=>window.__fieldTest.current.revision),2);assert.equal(await page.evaluate(()=>window.__fieldTest.current.data.placas),13);assert.equal(await page.evaluate(()=>window.__fieldTest.objects.size),2);assert.equal((await page.locator('#reportScreen').innerText()).includes('PRIVATE SERVER NOTE'),false);
  await checkReport(page,13);
