@@ -54,11 +54,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
    await page.close();
   }
   for(const width of [390,1366])await exerciseAgenda(browser,width);
+  await exerciseAgenda(browser,390,true);
   console.log('PASS: real Chromium mobile viewport; staging/preview entry, offline denial, preserved unit and report origin; synthetic local data only');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
-async function exerciseAgenda(browser,width){
+async function exerciseAgenda(browser,width,scOnly=false){
  const host='candidate.solar-clean-testes-crm.pages.dev';
  const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'});
  page.setDefaultTimeout(5000);
@@ -80,7 +81,7 @@ async function exerciseAgenda(browser,width){
   });
   await page.goto('https://'+host+'/tests/full-app-draft-sandbox.html');
   await page.waitForFunction(()=>window.SCOperationalAccessUI?.storageReady());
-  await page.evaluate(async()=>{
+  await page.evaluate(async scOnly=>{
    const original=window.fetch,scopes=new Map();
    const day='2030-01-31';
    const event=(cliente,hora,unidade='RS',data=day,status='Agendado')=>({
@@ -93,6 +94,11 @@ async function exerciseAgenda(browser,width){
    window.fetch=async(url,options={})=>{
     const u=new URL(url,location.href),q=u.searchParams,method=options.method||'GET';
     const id=q.get('id')?.slice(3);
+    if(scOnly&&u.pathname==='/rest/v1/rpc/sc_acesso_operacional'){
+     const p=await (await original(url,options)).json();
+     p.role='gestor_unidade';p.units=['SC'];p.revision='5'.repeat(32);p.capabilities.access_admin=false;
+     return Response.json(p);
+    }
     if(u.pathname==='/rest/v1/rpc/sc_pode_registrar_contato_cliente')return Response.json(true);
     if(u.pathname==='/rest/v1/sc_parceiros')return Response.json([]);
     if(u.pathname==='/rest/v1/sc_clientes_escopos'){
@@ -111,10 +117,11 @@ async function exerciseAgenda(browser,width){
     Object.assign(prev,payload,{revision:prev.revision+1});
     return Response.json([prev]);
    };
-   await dbAdd({cliente:'Ensaio Agenda',cidade:'Sintetica',syncStatus:'synced',serviceContext:{unit:'RS',partnerId:null}});
+   if(scOnly)await SCOperationalAccessUI.refresh();
+   else await dbAdd({cliente:'Ensaio Agenda',cidade:'Sintetica',syncStatus:'synced',serviceContext:{unit:'RS',partnerId:null}});
    document.querySelector('#agendaDateFilter').value=day;
    localStorage.setItem('solarCleanAgendaUnitPreference','RS');
-  });
+  },scOnly);
   const by=id=>page.locator('#'+id);
   const list=async names=>{
    try{await page.waitForFunction(expected=>{
@@ -125,6 +132,16 @@ async function exerciseAgenda(browser,width){
   await by('agendaBtn').click();
   await by('legacyAgendaFromField').click();
   await by('agendaScreen').waitFor({state:'visible'});
+  if(scOnly){
+   const units=await page.evaluate(()=>['agendaUnitFilter','agendaUnit'].map(id=>{
+    const field=document.getElementById(id);
+    return [field.value,field.querySelector('option[value=RS]').disabled];
+   }));
+   assert.deepEqual(units,[['SC',true],['SC',true]],'SC-only manager must ignore stored RS preference');
+   await list(['Sul']);
+   console.log('AGENDA PASS SC-only manager ignores stale RS preference');
+   return;
+  }
   await list(['Manha','Tarde']);
   await by('agendaStatusFilter').selectOption('Concluído');await list(['Manha']);
   await by('agendaStatusFilter').selectOption('');await list(['Manha','Tarde']);
