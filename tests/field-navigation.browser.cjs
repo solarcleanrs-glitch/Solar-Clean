@@ -136,6 +136,10 @@ async function exerciseAgenda(browser,width){
   assert.match(await by('agendaStatusMsg').innerText(),/Selecione ou cadastre/);
   const key=await page.locator('#agendaClient option').filter({hasText:'Ensaio Agenda'}).first().getAttribute('value');
   await by('agendaClient').selectOption(key);
+  await by('agendaDate').fill('');
+  await by('agendaSave').click();
+  assert.match(await by('agendaStatusMsg').innerText(),/Informe data e horário/);
+  assert.deepEqual(await page.evaluate(()=>agendaTest.writes),[]);
   await by('agendaDate').fill('2030-01-31');
   await by('agendaTime').fill('11:00');
   await by('agendaOrigin').selectOption('particular');
@@ -151,7 +155,12 @@ async function exerciseAgenda(browser,width){
   await by('agendaSave').click();
   await card.getByText(/12:30.*Ensaio Agenda/).first().waitFor({state:'visible'});
   await card.locator('[data-agenda-status]').click();
-  await card.getByText('Em deslocamento',{exact:true}).first().waitFor({state:'visible'});
+  await card.locator('.agenda-badge').filter({hasText:'RS • Em deslocamento'}).waitFor({state:'visible'});
+  await page.evaluate(()=>{window.confirm=()=>false;});
+  await card.locator('[data-agenda-delete]').click();
+  assert.equal(await card.count(),1);
+  assert.deepEqual(await page.evaluate(()=>agendaTest.writes),['POST','PATCH','PATCH']);
+  await page.evaluate(()=>{window.confirm=()=>true;});
   await card.locator('[data-agenda-delete]').click();
   await list([]);
   await by('agendaOriginFilter').selectOption('');await list(['Manha','Tarde']);
