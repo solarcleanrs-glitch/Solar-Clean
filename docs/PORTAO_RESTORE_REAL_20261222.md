@@ -71,3 +71,11 @@ O operador confirmou a repetição dos testes de autenticação e isolamento por
 Para o mesmo objeto de outra conta, o gestor ativo com CRM obteve HTTP 200 e conteúdo idêntico, inclusive após a reativação do papel de gestor. As cinco leituras sem autorização retornaram HTTP 400 NoSuchKey (gestor sem CRM, gestor inativo com CRM, técnico com CRM, proprietário sem vínculos e visitante anônimo). O segundo sucesso confirmou que o arquivo continuava disponível.
 
 O teste demonstra o comportamento desse modelo em banco descartável. A conferência das definições restauradas e a recuperação da mídia original por uma sessão legítima seguem pendentes. Nenhuma mudança de política no sc_restore. Portão fechado.
+
+### Conferência no banco restaurado — políticas e funções
+
+O operador executou comparar-rls.py na VM isolada. A comparação textual do schema do backup com a reexportação de sc_restore encontrou 40/40 políticas, 46/46 definições de ativação de RLS e 3/3 funções selecionadas (auth.uid(), public.sc_is_manager() e sc_private.report_photo_allowed(text)). Nenhum bloco ausente ou extra nas três categorias. A contagem inclui schemas além de public.
+
+Na consulta agregada em transação somente leitura encerrada com ROLLBACK, das duas contas, uma tinha vínculo CRM, uma era gestora ativa e uma reunia os dois requisitos. O papel authenticated tinha SELECT em public.crm_usuarios e EXECUTE em public.sc_is_manager() e auth.uid().
+
+A comparação cobre os 89 blocos selecionados. Permissões de objeto e correspondência textual não comprovam quais linhas uma sessão autenticada consegue ler. Continua pendente a recuperação da foto pela API com autenticação legítima em ambiente descartável. Distinguir um novo envio da cópia local de uma recuperação a partir do armazenamento original. Manter sc_restore isolado e o portão fechado.
