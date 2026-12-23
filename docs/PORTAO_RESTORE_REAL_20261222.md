@@ -63,3 +63,11 @@ Duas identidades distintas autenticadas. Cada uma enviou e recuperou o próprio 
 **Diferença em relação ao snapshot.** Na leitura direta de storage.objects para vistoria-media, as políticas permissivas de SELECT consultam public.crm_usuarios e a política restritiva sc_vistoria_media_gestor_provisorio exige public.sc_is_manager(). Essa função verifica o papel gestor ativo em public.sc_acessos. A análise agregada do backup local encontrou uma das duas contas com ambos os vínculos. Isso não comprova acesso efetivo pela API.
 
 O próximo ensaio deve distinguir gestor ativo com vínculo CRM, gestor sem vínculo, membro CRM sem papel de gestor ativo e visitante anônimo. Verificar a visibilidade do vínculo sob RLS e a leitura do mesmo objeto em cada caso. Preservar a configuração do snapshot. O portão permanece fechado.
+
+### Terceiro ensaio sintético — leitura por vínculo CRM e papel ativo
+
+O operador confirmou a repetição dos testes de autenticação e isolamento por proprietário. Na segunda fase, o laboratório substituiu a regra de leitura por proprietário por um modelo com vínculo CRM visível sob RLS e exigência de gestor ativo.
+
+Para o mesmo objeto de outra conta, o gestor ativo com CRM obteve HTTP 200 e conteúdo idêntico, inclusive após a reativação do papel de gestor. As cinco leituras sem autorização retornaram HTTP 400 NoSuchKey (gestor sem CRM, gestor inativo com CRM, técnico com CRM, proprietário sem vínculos e visitante anônimo). O segundo sucesso confirmou que o arquivo continuava disponível.
+
+O teste demonstra o comportamento desse modelo em banco descartável. A conferência das definições restauradas e a recuperação da mídia original por uma sessão legítima seguem pendentes. Nenhuma mudança de política no sc_restore. Portão fechado.
