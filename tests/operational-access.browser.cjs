@@ -22,5 +22,59 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   assert.equal(await page.evaluate(()=>SCOperationalAccessUI.current()),null);assert.equal(await page.locator('#agendaBtn').isDisabled(),true);
   assert.deepEqual(errors,[]);await page.close();
  }
+ await checkProfileMatrix(browser);
  console.log('PASS: mobile app uses server role, ignores misleading name/email, restricts units/modules and raw caches, blocks technical catalogue/finance, and closes on revoked access');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Exercise the existing synthetic RPC contract, not live account grants.
+async function checkProfileMatrix(browser) {
+ const host='candidate.solar-clean-testes-crm.pages.dev';
+ const roles=['gestor','gestor_unidade','tecnico','parceiro','parceiro_horarios','financeiro'];
+ for(const width of [390,1366]) for(const role of roles){
+  const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  try {
+   await page.addInitScript(seed=>{window.SCFullAppSyntheticSeed=seed;},{
+    actors:{A:randomUUID(),B:randomUUID()},fixtureId:randomUUID(),noActivation:true,roles:{A:role,B:'tecnico'}
+   });
+   await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(url.hostname!==host)return route.abort();
+    const file=path.resolve(decodeURIComponent(url.pathname).slice(1)||'index.html');
+    if(!file.startsWith(process.cwd()+path.sep)||!fs.existsSync(file))return route.abort();
+    return route.fulfill({body:fs.readFileSync(file),contentType:path.extname(file)==='.js'?'application/javascript':path.extname(file)==='.html'?'text/html':'text/plain'});
+   });
+   await page.goto('https://'+host+'/tests/full-app-draft-sandbox.html');
+   await page.waitForFunction(r=>window.SCOperationalAccessUI?.current()?.role===r,role,{timeout:8000});
+   const manager=['gestor','gestor_unidade'].includes(role);
+   const hours=role==='parceiro_horarios';
+   const expected={agendaBtn:true,newBtn:manager,historyBtn:manager,crmBtn:manager,adminBtn:manager,
+    legacyAgendaFromField:manager,fieldClientsLoad:!hours&&role!=='tecnico',fieldReportsLoad:!hours};
+   for(const [id,enabled] of Object.entries(expected)){
+    const button=page.locator('#'+id);
+    assert.equal(await button.count(),1,id);
+    assert.equal(await button.isEnabled(),enabled,id);
+   }
+   assert.equal(await page.locator('#agendaBtn').isVisible(),true,'agenda entry');
+   const state=await page.evaluate(()=>{
+    const ui=SCOperationalAccessUI;
+    return {rs:ui.allowsUnit('RS'),sc:ui.allowsUnit('SC'),finance:ui.allows('finance'),
+     accessAdmin:ui.allows('access_admin'),crm:ui.canOpen('crmScreen'),admin:ui.canOpen('adminScreen'),
+     history:ui.canOpen('historyScreen'),agenda:ui.canOpen('agendaScreen')};
+   });
+   assert.deepEqual(state,{rs:true,sc:role==='gestor',finance:manager,accessAdmin:role==='gestor',
+    crm:manager,admin:manager,history:manager,agenda:manager});
+   if(!manager)for(const screen of ['crmScreen','adminScreen','historyScreen']){
+    await page.evaluate(id=>show(id),screen);
+    assert.equal(await page.locator('#'+screen).isVisible(),false,screen);
+   }
+   await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+   assert.equal(await page.evaluate(()=>SCOperationalAccessUI.current()),null);
+   for(const id of Object.keys(expected))assert.equal(await page.locator('#'+id).isDisabled(),true,'offline '+id);
+   assert.deepEqual(errors,[]);
+   console.log('PROFILE PASS',role,width);
+  }catch(error){console.error('PROFILE FAIL',role,width);throw error;}
+  finally{await page.close();}
+ }
+}
