@@ -187,7 +187,83 @@ async function exerciseAgenda(browser,width,scOnly=false){
   const [record]=result.records;
   assert.ok(record.arquivado_em);
   assert.deepEqual([record.unidade,record.data,record.hora,record.status,record.revision],['RS','2030-01-31','12:30','Em deslocamento',4]);
+  await exerciseClients(page,width);
   assert.deepEqual(errors,[]);
   console.log('AGENDA PASS',width,'filters, month boundary, creation, edit, status, archive, no duplicate');
  }finally{await page.close();}
+}
+
+async function exerciseClients(page,width){
+ const by=id=>page.locator('#'+id);
+ await page.evaluate(()=>{
+  const original=window.fetch;
+  const clients=[],profiles=[],meta=[];
+  window.crmTest={clients,profiles,meta,clientWrites:0};
+  window.fetch=async(url,opts={})=>{
+   const u=new URL(url,location.href),method=opts.method||'GET';
+   const data={'/rest/v1/clientes':clients,'/rest/v1/crm_perfis':profiles,'/rest/v1/crm_metadados':meta}[u.pathname];
+   if(!data)return original(url,opts);
+   const key=u.searchParams.get('client_key')?.slice(3);
+   if(method==='GET')return Response.json(data.filter(r=>!key||r.client_key===key).slice(Number(u.searchParams.get('offset'))));
+   const payload=JSON.parse(opts.body);
+   if(data===clients)crmTest.clientWrites++;
+   const prev=data.find(r=>data===clients?r.id===payload.id:r.client_key===(key||payload.client_key));
+   if(!prev&&method==='PATCH')return Response.json([]);
+   if(prev)Object.assign(prev,payload);else data.push(payload);
+   return Response.json([prev||payload]);
+  };
+ });
+ const save=()=>by('agendaSave').click();
+ await by('agendaClient').selectOption('__novo__');
+ await save();
+ assert.match(await by('agendaStatusMsg').innerText(),/Informe o nome/);
+ await by('agendaNewName').fill('Cliente Alfa');
+ await by('agendaNewCity').fill('Cidade Modelo');
+ await by('agendaNewPhone').fill('(51) 90000-0001');
+ await by('agendaDate').fill('');
+ await save();
+ assert.match(await by('agendaStatusMsg').innerText(),/Informe data/);
+ await by('agendaDate').fill('2030-01-31');
+ await by('agendaTime').fill('14:00');
+ await by('agendaOrigin').selectOption('');
+ await save();
+ assert.match(await by('agendaStatusMsg').innerText(),/Particular/);
+ assert.deepEqual(await page.evaluate(()=>[crmTest.clientWrites,clientLocalList().length]),[0,0]);
+ await by('agendaOrigin').selectOption('particular');
+ await save();
+ await page.locator('#agendaList .agenda-card').filter({hasText:'Cliente Alfa'}).waitFor({state:'visible'});
+ await by('agendaClient').selectOption('__novo__');
+ await by('agendaNewName').fill('Nome divergente');
+ await by('agendaNewPhone').fill('51900000001');
+ await by('agendaOrigin').selectOption('particular');
+ await save();
+ assert.match(await by('agendaStatusMsg').innerText(),/já cadastrado/);
+ assert.deepEqual(await page.evaluate(()=>[crmTest.clientWrites,crmTest.clients[0].cliente,clientLocalList().length,agendaTest.rows.filter(x=>x.cliente==='Cliente Alfa').length]),[1,'Cliente Alfa',1,1]);
+ await by('homeFromAgenda').click();
+ await by('crmBtn').click();
+ const card=page.locator('#crmList .crm-card').filter({hasText:'Cliente Alfa'});
+ await card.waitFor({state:'visible'});
+ assert.match(await card.innerText(),/Sem vistoria/);
+ assert.equal(await card.locator('[data-crm-whatsapp]').count(),1);
+ for(const term of ['inexistente','cidade modelo','inexistente','90000','inexistente','ALFA']){
+  await by('crmSearch').fill(term);
+  await card.waitFor({state:term==='inexistente'?'detached':'visible'});
+ }
+ await card.locator('[data-crm-edit]').click();
+ await by('crmClientStatus').selectOption('Não contatar');
+ await by('crmInternalNote').fill('Nota interna fictícia');
+ await by('crmLastContact').fill('2030-01-15');
+ await by('crmSaveClient').click();
+ await card.locator('.crm-commercial').filter({hasText:'Não contatar'}).waitFor({state:'visible'});
+ assert.equal(await card.locator('[data-crm-whatsapp]').count(),0);
+ assert.ok(!(await card.innerText()).includes('Nota interna fictícia'));
+ await by('crmCloseEditor').click();
+ await by('crmCommercialFilter').selectOption('Ativo');
+ await card.waitFor({state:'detached'});
+ await by('crmCommercialFilter').selectOption('Não contatar');
+ await card.locator('[data-crm-edit]').click();
+ assert.equal(await by('crmInternalNote').inputValue(),'Nota interna fictícia');
+ assert.equal(await by('crmLastContact').inputValue(),'2030-01-15');
+ assert.deepEqual(await page.evaluate(()=>[crmTest.profiles.length,crmTest.profiles[0].status,crmTest.profiles[0].last_visit_at??null,crmTest.meta.length]),[1,'Não contatar',null,1]);
+ console.log('CRM PASS',width,'required fields, registration, duplicate, search, no false visit, notes, filters and do-not-contact');
 }

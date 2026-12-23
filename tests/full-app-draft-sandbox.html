@@ -3562,6 +3562,8 @@ async function saveCrmSharedProfile(r,commercialStatus){
   const months=recurrenceMonths(r.retorno);
   const payload={client_key:key,cliente:String(r.cliente||''),telefone:String(r.telefone||''),cidade:String(r.cidade||''),
     last_visit_at:r.createdAt||null,recurrence_months:months};
+  // O cadastro simples não comprova uma visita nem altera a recorrência anterior.
+  if(r.__standaloneClient){delete payload.last_visit_at;delete payload.recurrence_months;}
   const existing=await fetch(`${c.url}/rest/v1/crm_perfis?client_key=eq.${encodeURIComponent(key)}&select=client_key&limit=1`,{headers:crmHistoryCloudHeaders()});
   operationGuard();if(!existing.ok)throw new Error('Consulta de perfil pendente ('+existing.status+')');
   const rows=await existing.json();operationGuard();
@@ -3623,7 +3625,7 @@ async function buildCrmClients(){
     if(!groups.has(key)){
       groups.set(key,[{
         cliente:c.cliente||'',telefone:c.telefone||'',cidade:c.cidade||'',endereco:c.endereco||'',placas:c.placas||0,
-        createdAt:c.createdAt||new Date().toISOString(),dateLabel:new Date(c.createdAt||Date.now()).toLocaleDateString('pt-BR'),
+        createdAt:c.createdAt||new Date().toISOString(),dateLabel:'Sem vistoria',
         retorno:'',obs:'',syncStatus:'synced',__standaloneClient:true
       }]);
     }
@@ -4110,9 +4112,11 @@ $('#agendaSave').onclick=async()=>{
     return;
   }
   let key=$('#agendaClient').value;
+  const newClient=key==='__novo__';
+  let clientPending=false;
   let r=null;
 
-  if(key==='__novo__'){
+  if(newClient){
     const name=$('#agendaNewName').value.trim();
     if(!name){$('#agendaStatusMsg').textContent='Informe o nome do novo cliente.';return}
     r={
@@ -4123,14 +4127,10 @@ $('#agendaSave').onclick=async()=>{
       mapsUrl:$('#agendaNewMapsUrl').value.trim(),
       placas:Number($('#agendaNewPanels').value||0)
     };
-    try{
-      await saveStandaloneClient(r);
-      operationGuard();
-      key=standaloneClientKey(r);
-    }catch(e){
-      try{operationGuard();}catch{return;}
-      $('#agendaStatusMsg').textContent='Cliente salvo neste aparelho, mas pendente de nuvem: '+e.message;
-      key=standaloneClientKey(r);
+    key=standaloneClientKey(r);
+    if(window.__agendaClientMap?.[key]||clientLocalList().some(c=>standaloneClientKey(c)===key)){
+      $('#agendaStatusMsg').textContent='Cliente já cadastrado. Selecione o cadastro existente na lista.';
+      return;
     }
   }else{
     r=window.__agendaClientMap?.[key];
@@ -4158,6 +4158,15 @@ googleEventId: window.__agendaEditingGoogleEventId || '',
   $('#agendaStatusMsg').textContent='Salvando...';
   try{
     
+    // Validar o formulário completo antes de gravar o cadastro.
+    if(newClient){
+      try{await saveStandaloneClient(r);}
+      catch(error){
+        operationGuard();
+        clientPending=true;
+      }
+      operationGuard();
+    }
     await saveAgendaEvent(ev);
     operationGuard();
     if(googleAccessToken&&ev.syncStatus==='synced'){
@@ -4265,7 +4274,7 @@ if(serviceContextEnabled()){
     alert('Agendamento salvo no app, mas não foi enviado ao Google: ' + googleErr.message);
   }
 }
-    $('#agendaStatusMsg').textContent=ev.syncStatus==='synced'?'Agendamento salvo e sincronizado.':'Agendamento salvo neste aparelho; pendente de nuvem.';
+    $('#agendaStatusMsg').textContent=clientPending?'Cliente pendente de confirmação na nuvem. '+(ev.syncStatus==='synced'?'Agendamento sincronizado.':'Agendamento pendente.') : ev.syncStatus==='synced'?'Agendamento salvo e sincronizado.':'Agendamento salvo neste aparelho; pendente de nuvem.';
     $('#agendaNote').value='';
     $('#agendaNewName').value='';$('#agendaNewPhone').value='';$('#agendaNewCity').value='';$('#agendaNewAddress').value='';$('#agendaNewPanels').value='';
     $('#agendaNewClientFields').classList.add('hidden');
