@@ -66,6 +66,104 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    return {equal:JSON.stringify(rows)===before,preserved:JSON.stringify(await dbAll())===before};
   });assert.deepEqual(readonly,{equal:true,preserved:true});
   assert.deepEqual(errors,[]);await page.close();
- }console.log('PASS: full app without activation marker; A/B/A queues, photos, CRM and incomplete form isolated; old finance/editor/cache cleared; legacy bytes preserved; logout locked');}
+ }
+ await reconnect(browser);
+ console.log('PASS: full app without activation marker; A/B/A queues, photos, CRM and incomplete form isolated; old finance/editor/cache cleared; legacy bytes preserved; logout locked');}
  finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+async function reconnect(browser){
+ const host='candidate.solar-clean-testes-crm.pages.dev';
+ const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+ const page=await ctx.newPage(),errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const seed={actors:{A:randomUUID(),B:randomUUID()},fixtureId:randomUUID(),noActivation:true,online:true,roles:{A:'gestor'}};
+ await page.addInitScript(seed=>{
+  seed.online=!sessionStorage.getItem('disconnected');
+  window.SCFullAppSyntheticSeed=seed;
+ },seed);
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.hostname!==host)return route.abort();
+  const file=path.resolve(decodeURIComponent(url.pathname).slice(1)||'index.html');
+  if(!file.startsWith(process.cwd()+path.sep)||!fs.existsSync(file))return route.abort();
+  if(url.pathname==='/tests/full-app-draft-sandbox.html'){
+   // Give this fresh browser context persistent Storage across reloads.
+   // Only synthetic fixture identities and mock HTTP responses exist here.
+   const html=fs.readFileSync(file,'utf8').replace(
+    "Object.defineProperty(window,'localStorage',{value:memory,configurable:false});",
+    "for(const [k,v] of values)if(localStorage.getItem(k)===null)localStorage.setItem(k,v);"
+   ).replace("if(String(url)===PROJECT+'/rest/v1/rpc/sc_acesso_operacional'){",
+    "if(String(url)===PROJECT+'/rest/v1/rpc/sc_acesso_operacional'){if(!navigator.onLine)throw TypeError('offline');");
+   return route.fulfill({body:html,contentType:'text/html'});
+  }
+  return route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.js')?'application/javascript':'application/octet-stream'});
+ });
+ try{
+  await page.goto('https://'+host+'/tests/full-app-draft-sandbox.html');
+  await page.waitForFunction(()=>window.SCOperationalAccessUI?.storageReady());
+  const id=randomUUID();
+  const saved=await page.evaluate(async id=>{
+   const original=window.fetch;
+   window.fetch=async(url,opts={})=>{
+    if(new URL(url).pathname!=='/rest/v1/agenda_eventos')return original(url,opts);
+    if(opts.method==='POST'){
+     sessionStorage.setItem('accepted',opts.body);
+     throw new TypeError('response lost');
+    }
+    return Response.json([]);
+   };
+   let lost=false;
+   try{await saveAgendaEvent({id,unit:'RS',date:'2030-02-01',time:'09:00',cliente:'Offline synthetic',status:'Agendado'});}
+   catch(e){lost=e.message==='response lost';}
+   const state=agendaLocal()[0]?.syncStatus;
+   sessionStorage.setItem('disconnected','1');
+   SCFullAppSyntheticSeed.online=false;
+   window.dispatchEvent(new Event('offline'));
+   return [lost,state,SCOperationalAccessUI.current(),document.querySelector('#agendaBtn').disabled];
+  },id);
+  assert.deepEqual(saved,[true,'pending',null,true]);
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#operationalAccessStatus')?.textContent.includes('Sem conexão'));
+  assert.equal(await page.locator('#agendaBtn').isVisible(),false);
+  await page.evaluate(()=>{
+   const original=window.fetch;
+   const stats=window.reconnectStats={mode:'deny',permissions:0,reads:0,writes:0,early:0};
+   window.fetch=async(url,opts={})=>{
+    const u=new URL(url);
+    if(u.pathname.endsWith('/sc_acesso_operacional')){
+     stats.permissions++;
+     if(stats.mode==='deny')return new Response('',{status:403});
+     if(stats.mode==='wait')await new Promise(resolve=>window.allowRefresh=resolve);
+     return original(url,opts);
+    }
+    if(!SCOperationalAccessUI.storageReady())stats.early++;
+    if(u.pathname==='/rest/v1/agenda_eventos'){
+     if((opts.method||'GET')!=='GET'){stats.writes++;return new Response('',{status:409});}
+     stats.reads++;
+     const row=JSON.parse(sessionStorage.getItem('accepted'));
+     return Response.json(u.searchParams.get('id')==='eq.'+row.id?[{...row,revision:1}]:[]);
+    }
+    if(u.pathname==='/rest/v1/vistorias')return Response.json([]);
+    return original(url,opts);
+   };
+   SCFullAppSyntheticSeed.online=true;
+   window.dispatchEvent(new Event('online'));
+  });
+  await page.waitForFunction(()=>document.querySelector('#operationalAccessStatus').textContent.includes('403'));
+  assert.deepEqual(await page.evaluate(()=>[SCOperationalAccessUI.current(),reconnectStats.reads,reconnectStats.writes]),[null,0,0]);
+  await page.evaluate(()=>{
+   SCFullAppSyntheticSeed.online=false;window.dispatchEvent(new Event('offline'));
+   reconnectStats.mode='wait';SCFullAppSyntheticSeed.online=true;
+   window.dispatchEvent(new Event('online'));
+  });
+  await page.waitForFunction(()=>typeof window.allowRefresh==='function');
+  assert.equal(await page.evaluate(()=>reconnectStats.reads),0);
+  await page.evaluate(()=>allowRefresh());
+  await page.waitForFunction(()=>SCOperationalAccessUI.storageReady()&&agendaLocal()[0]?.syncStatus==='synced',null,{timeout:6000});
+  assert.deepEqual(await page.evaluate(()=>[agendaLocal().length,agendaLocal()[0].id,agendaLocal()[0].baseRevision,
+   reconnectStats.reads,reconnectStats.writes,reconnectStats.early]),[1,id,1,1,0,0]);
+  assert.deepEqual(errors,[]);
+  console.log('OFFLINE PASS: lost response, reload, denied access, delayed authorization, single reconciliation without duplicate POST');
+ }finally{await ctx.close();}
+}
