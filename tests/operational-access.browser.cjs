@@ -36,7 +36,7 @@ async function checkProfileMatrix(browser) {
   page.on('pageerror',e=>errors.push(e.message));
   try {
    await page.addInitScript(seed=>{window.SCFullAppSyntheticSeed=seed;},{
-    actors:{A:randomUUID(),B:randomUUID()},fixtureId:randomUUID(),noActivation:true,roles:{A:role,B:'tecnico'}
+    actors:{A:randomUUID(),B:randomUUID()},fixtureId:randomUUID(),noActivation:true,fieldWrite:true,roles:{A:role,B:'tecnico'}
    });
    await page.route('**/*',route=>{
     const url=new URL(route.request().url());
@@ -47,10 +47,25 @@ async function checkProfileMatrix(browser) {
    });
    await page.goto('https://'+host+'/tests/full-app-draft-sandbox.html');
    await page.waitForFunction(r=>window.SCOperationalAccessUI?.current()?.role===r,role,{timeout:8000});
+   // The legacy sandbox gives all non-technicians client access. The SQL
+   // candidate excludes financeiro from both operational and manager grants.
+   if(role==='financeiro')await page.evaluate(async()=>{
+    const original=window.fetch;
+    window.fetch=async(url,options)=>{
+     const response=await original(url,options);
+     if(!String(url).endsWith('/sc_acesso_operacional')||!response.ok)return response;
+     const data=await response.json();
+     for(const key of Object.keys(data.capabilities))data.capabilities[key]=false;
+     data.revision='4'.repeat(32);
+     return Response.json(data);
+    };
+    await SCOperationalAccessUI.refresh();
+   });
    const manager=['gestor','gestor_unidade'].includes(role);
    const hours=role==='parceiro_horarios';
-   const expected={agendaBtn:true,newBtn:manager,historyBtn:manager,crmBtn:manager,adminBtn:manager,
-    legacyAgendaFromField:manager,fieldClientsLoad:!hours&&role!=='tecnico',fieldReportsLoad:!hours};
+   const operational=role!=='financeiro';
+   const expected={agendaBtn:operational,newBtn:manager||role==='tecnico',historyBtn:manager,crmBtn:manager,adminBtn:manager,
+    legacyAgendaFromField:manager,fieldClientsLoad:operational&&!hours&&role!=='tecnico',fieldReportsLoad:operational&&!hours};
    for(const [id,enabled] of Object.entries(expected)){
     const button=page.locator('#'+id);
     assert.equal(await button.count(),1,id);
@@ -68,6 +83,10 @@ async function checkProfileMatrix(browser) {
    if(!manager)for(const screen of ['crmScreen','adminScreen','historyScreen']){
     await page.evaluate(id=>show(id),screen);
     assert.equal(await page.locator('#'+screen).isVisible(),false,screen);
+   }
+   if(operational){
+    await page.locator('#agendaBtn').click({timeout:5000});
+    await page.locator('#fieldAgendaScreen').waitFor({state:'visible',timeout:5000});
    }
    await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
    assert.equal(await page.evaluate(()=>SCOperationalAccessUI.current()),null);
