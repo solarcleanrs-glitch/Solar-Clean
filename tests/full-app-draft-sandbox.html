@@ -3113,7 +3113,10 @@ if (tituloData && df) {
   }
   if(!isRegisTech()||!['RS','SC'].includes(unitFilter.value))unitFilter.value='RS';
   // Revalidar a unidade antes de filtrar: troca de usuário nunca pode manter SC na tela de RS.
-  const uf=isRegisTech() && unitFilter.value==='SC' ? 'SC' : 'RS';
+  let uf=isRegisTech() && unitFilter.value==='SC' ? 'SC' : 'RS';
+  if(serviceContextEnabled()&&!canSeeAgendaUnit(uf)){
+    uf=['RS','SC'].find(canSeeAgendaUnit)||'';
+  }
   if(unitFilter.value!==uf)unitFilter.value=uf;
   // Em novo agendamento, sugerir a mesma unidade que Regis está visualizando.
   // Durante a edição, preservar a unidade original até uma mudança explícita.
@@ -3127,6 +3130,13 @@ if (tituloData && df) {
   if(scNew) scNew.disabled=!isRegisTech();
   if(!isRegisTech() && $('#agendaUnit').value==='SC') $('#agendaUnit').value='RS';
   if(!isRegisTech() && $('#agendaUnitFilter').value==='SC') $('#agendaUnitFilter').value='';
+  if(serviceContextEnabled()){
+    for(const select of [unitFilter,$('#agendaUnit')]){
+      for(const option of select.options){
+        if(['RS','SC'].includes(option.value))option.disabled=!canSeeAgendaUnit(option.value);
+      }
+    }
+  }
 
  const filtered = rows
   .filter(x =>
@@ -4095,6 +4105,10 @@ $('#agendaToday').onclick = () => {
 $('#agendaNextDay').onclick = () => changeAgendaDay(1);
 $('#agendaSave').onclick=async()=>{
   const operationGuard=captureVistoriaOperationGuard();
+  if(serviceContextEnabled()&&!window.SCOperationalAccessUI?.allows('agenda_manage',$('#agendaUnit').value)){
+    $('#agendaStatusMsg').textContent='Confira a permissão de agenda para a unidade selecionada.';
+    return;
+  }
   let key=$('#agendaClient').value;
   let r=null;
 
