@@ -47,3 +47,11 @@ Evidência agregada das consultas executadas pelo operador na VM, em `sc_restore
 O diagnóstico local confirmou sc-restore ativo, rede Docker none e nenhuma porta publicada. O único bucket vistoria-media está marcado como privado. O inventário por nome não encontrou imagens nem contêineres gotrue ou storage-api. Os testes de login e download pela API continuam pendentes. O atributo privado do bucket, por si só, não verifica a autorização de download.
 
 Os dois workflows de push do commit 7ff8f09 terminaram com sucesso (pacote de homologação e consulta de campo por unidade). Eles não exercitam as APIs da VM. Para a próxima etapa, preservar sc-restore isolado e usar laboratório descartável sem portas publicadas, com credenciais locais próprias e dados sintéticos para os testes iniciais. A leitura da foto restaurada exige uma verificação separada do arquivo no backend de armazenamento.
+
+### Laboratório descartável — Auth e Storage com dados sintéticos
+
+Execução local informada pelo operador com postgres:17-alpine, supabase/gotrue:v2.200.0 e supabase/storage-api:v1.112.8 em rede interna separada. Cadastro HTTP 200, senha incorreta HTTP 400 (invalid_credentials), login válido e consulta do usuário HTTP 200. O primeiro upload falhou com HTTP 400. Após ajustes simultâneos de permissões e armazenamento temporário, o envio e a leitura autenticada retornaram HTTP 200 com conteúdo idêntico. A causa inicial não foi isolada.
+
+O mesmo caminho com o papel anon retornou HTTP 400 (NoSuchKey, Object not found), sem entregar o arquivo. Os três papéis testados tinham USAGE no schema, SELECT no bucket e SELECT/INSERT na tabela de objetos. A política sintética de leitura permitia acesso a qualquer usuário autenticado do bucket de teste. O ensaio não verificou escrita anônima nem separação entre usuários.
+
+**Portão fechado.** O teste valida a integração básica com dados sintéticos. Ainda não comprova login com contas restauradas, recuperação da foto original pela API ou aplicação das políticas do Solar Clean. O banco sc_restore não participou deste ensaio.
