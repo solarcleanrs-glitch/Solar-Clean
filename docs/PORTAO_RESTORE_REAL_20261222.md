@@ -41,3 +41,9 @@ Evidência agregada das consultas executadas pelo operador na VM, em `sc_restore
 - Dois usuários confirmados e vinculados, duas identidades, zero órfãs. Uma referência em media_manifest corresponde ao objeto de vistoria-media pelo caminho, uma vistoria associada, proprietário vinculado ao Auth, tamanho de 7806 bytes nos metadados e zero referências ou objetos sem par.
 
 **Portão fechado.** Ainda faltam a validação funcional de login e leitura autorizada da mídia, testes negativos de acesso e as demais verificações de roles, políticas, extensões e Vault indicadas acima. Antes de testar, conferir serviços disponíveis, isolamento e armazenamento local. Usar uma cópia descartável para operações que gravam sessões ou objetos. Não usar credenciais de produção nem registrar tokens, caminhos de clientes ou conteúdo de mídia.
+
+### Pré-requisitos do teste funcional na VM
+
+O diagnóstico local confirmou sc-restore ativo, rede Docker none e nenhuma porta publicada. O único bucket vistoria-media está marcado como privado. O inventário por nome não encontrou imagens nem contêineres gotrue ou storage-api. Os testes de login e download pela API continuam pendentes. O atributo privado do bucket, por si só, não verifica a autorização de download.
+
+Os dois workflows de push do commit 7ff8f09 terminaram com sucesso (pacote de homologação e consulta de campo por unidade). Eles não exercitam as APIs da VM. Para a próxima etapa, preservar sc-restore isolado e usar laboratório descartável sem portas publicadas, com credenciais locais próprias e dados sintéticos para os testes iniciais. A leitura da foto restaurada exige uma verificação separada do arquivo no backend de armazenamento.
