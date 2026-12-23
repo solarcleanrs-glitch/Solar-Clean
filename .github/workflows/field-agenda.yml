@@ -23,6 +23,8 @@ jobs:
       - run: NODE_PATH=./tests/browser/node_modules node tests/account-isolation.browser.cjs
       - run: NODE_PATH=./tests/browser/node_modules node tests/operational-access.browser.cjs
       - run: NODE_PATH=./tests/browser/node_modules node tests/permission-scope.browser.cjs
+      - name: Instalar ferramentas de leitura e renderização de PDF no runner
+        run: sudo apt-get install -y --no-install-recommends poppler-utils
       - run: NODE_PATH=./tests/browser/node_modules node tests/field-inspection.browser.cjs
       - run: NODE_PATH=./tests/browser/node_modules node tests/contact-export.browser.cjs
       - run: NODE_PATH=./tests/browser/node_modules node tests/smart-schedule.browser.cjs

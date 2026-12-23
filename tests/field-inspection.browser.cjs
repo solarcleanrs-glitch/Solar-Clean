@@ -74,7 +74,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 
 async function checkReport(page,panels){
  const {execFileSync}=require('node:child_process');
+ // Exercise the report filter with a synthetic, team-only attachment.
  const photos=page.locator('#rPhotos img');
+ await page.evaluate(()=>{
+  const originals=[...document.querySelectorAll('#rPhotos img')].map(img=>({category:img.alt,data:img.src}));
+  renderReportPhotos([...originals,{category:'Arquivo interno',data:'data:image/png;base64,AA=='}]);
+ });
  assert.equal(await photos.count(),2);
  assert.equal(await page.locator('#rPlacas').textContent(),String(panels));
  assert.equal(await page.locator('#rCliente').textContent(),'Synthetic field client');
@@ -106,6 +111,19 @@ async function checkReport(page,panels){
   assert.match(pages[pictures],/Antes/);assert.match(pages[pictures],/Depois/);
   const assets=read('pdfimages',['-list','-']).split('\n').filter(r=>r.trim().startsWith(String(pictures+1)+' '));
   assert.ok(assets.filter(row=>row.includes('image')).length>=2,'two photos in PDF');
+  // Render the PDF in memory and verify both colored fixtures and their borders.
+  const ppm=execFileSync('pdftoppm',['-f',String(pictures+1),'-l',String(pictures+1),'-r','60','-'],{input:pdf,maxBuffer:4000000});
+  const header=ppm.subarray(0,50).toString('ascii').match(/^P6\s+(\d+)\s+(\d+)\s+255\s/);
+  assert.ok(header,'rendered RGB page');
+  const w=Number(header[1]),h=Number(header[2]),start=header[0].length;
+  const colors=[0,0,0,0];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=start+(y*w+x)*3,r=ppm[i],g=ppm[i+1],b=ppm[i+2];
+   if(x<w/2&&r>150&&g<40&&b<40)colors[0]++;
+   if(x>=w/2&&g>100&&r<40&&b<40)colors[1]++;
+   if(r>210&&g>165&&g<235&&b<55)colors[x<w/2?2:3]++;
+  }
+  assert.ok(colors.every(n=>n>200),'photos and border markers: '+colors.join(','));
   console.log('PDF PASS',panels,'panels, A4 pages',pages.length,'photos on page',pictures+1);
  }finally{await page.emulateMedia({media:'screen'});}
 }
