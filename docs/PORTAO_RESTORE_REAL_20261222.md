@@ -79,3 +79,13 @@ O operador executou comparar-rls.py na VM isolada. A comparação textual do sch
 Na consulta agregada em transação somente leitura encerrada com ROLLBACK, das duas contas, uma tinha vínculo CRM, uma era gestora ativa e uma reunia os dois requisitos. O papel authenticated tinha SELECT em public.crm_usuarios e EXECUTE em public.sc_is_manager() e auth.uid().
 
 A comparação cobre os 89 blocos selecionados. Permissões de objeto e correspondência textual não comprovam quais linhas uma sessão autenticada consegue ler. Continua pendente a recuperação da foto pela API com autenticação legítima em ambiente descartável. Distinguir um novo envio da cópia local de uma recuperação a partir do armazenamento original. Manter sc_restore isolado e o portão fechado.
+
+### Ensaio integrado de homologação — conta restaurada e JPEG local
+
+O operador concluiu o ensaio em uma cópia descartável do backup, em rede Docker interna sem portas publicadas. O roteiro restaurou o banco em duas fases, conferiu os sete eventos, o bucket privado e a associação entre vistoria, objeto e gestor. O sc_restore original permaneceu isolado.
+
+- A tentativa inicial de login retornou invalid_credentials. Com autorização do operador, a API administrativa local redefiniu a senha apenas na cópia descartável. A consulta da conta e a redefinição retornaram HTTP 200. O login por senha e a confirmação da identidade retornaram HTTP 200. A senha original não foi validada.
+- Com a sessão do gestor, o roteiro reenviou o JPEG local de 7806 bytes ao caminho registrado no backup (HTTP 200) e leu o objeto pela API Storage (HTTP 200). A resposta foi idêntica, byte a byte, ao arquivo local. O vínculo com a vistoria e o proprietário permaneceu íntegro.
+- A leitura do mesmo objeto com o papel anon retornou HTTP 400 NoSuchKey, sem entregar a imagem. As verificações das políticas e funções monitoradas passaram antes e depois do teste. O roteiro informou limpeza concluída.
+
+**Resultado aprovado para este cenário.** O ensaio demonstra a reintegração de mídia a partir da cópia local e a leitura autenticada após redefinição de senha. Não comprova recuperação independente do objeto remoto, acesso com a senha anterior ou isolamento entre contas reais autenticadas. O teste entre contas foi sintético. O portão de liberação oficial permanece fechado.
