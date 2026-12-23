@@ -36,20 +36,76 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await page.locator('#agendaBtn').click();await page.locator('#fieldAgendaScreen').waitFor({state:'visible'});await page.locator('#fieldAgendaLoad').click();await page.getByRole('button',{name:'Iniciar vistoria',exact:true}).click();await page.locator('#formScreen').waitFor({state:'visible'});
  assert.equal(await page.locator('#obs').evaluate(n=>n.closest('label').classList.contains('hidden')),true);assert.equal(await page.locator('#valorCobrado').evaluate(n=>n.closest('label').classList.contains('hidden')),true);
  await page.locator('#nextStep').click();await page.locator('#placas').fill('12');
- await page.locator('#photoBefore').setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jN9kAAAAASUVORK5CYII=','base64')});await page.waitForFunction(()=>window.__pendingPhotos.length===1);assert.equal(await page.evaluate(()=>window.__pendingPhotos[0].type),'image/jpeg');
+ const fixture=async(w,h,color)=>Buffer.from(await page.evaluate(([w,h,color])=>{
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d');ctx.fillStyle=color;ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#ffd400';ctx.fillRect(0,0,w/10,h);ctx.fillRect(w*0.9,0,w/10,h);
+  return canvas.toDataURL('image/png').split(',')[1];
+ },[w,h,color]),'base64');
+ const before={name:'before.png',mimeType:'image/png',buffer:await fixture(2400,1200,'#c00000')};
+ const after={name:'after.png',mimeType:'image/png',buffer:await fixture(900,1800,'#009000')};
+ await page.locator('#photoBefore').setInputFiles([{...before,buffer:Buffer.from('invalid')},before]);
+ await page.waitForFunction(()=>window.__pendingPhotos.length===1&&!document.querySelector('#photoBefore').disabled);
+ assert.match(await page.locator('#photoReadStatus').textContent(),/abrir 1/);
+ await page.locator('#photoAfter').setInputFiles([after,after]);
+ await page.waitForFunction(()=>window.__pendingPhotos.length===3&&!document.querySelector('#photoAfter').disabled);
+ await page.locator('#photoPreview [data-photo-remove]').last().evaluate(b=>b.click());
+ assert.deepEqual(await page.evaluate(async()=>Promise.all(window.__pendingPhotos.map(async p=>{
+  const img=new Image();img.src=p.data;await img.decode();
+  return [p.category,p.type,img.naturalWidth,img.naturalHeight];
+ }))),[['Antes','image/jpeg',1600,800],['Depois','image/jpeg',800,1600]]);
  for(let i=0;i<4;i++)await page.locator('#nextStep').click();await page.locator('#signaturePad').scrollIntoViewIfNeeded();const box=await page.locator('#signaturePad').boundingBox();await page.mouse.move(box.x+15,box.y+30);await page.mouse.down();await page.mouse.move(box.x+70,box.y+65,{steps:4});await page.mouse.up();assert.equal(await page.evaluate(()=>window.__signatureData.startsWith('data:image/png;base64,')),true);await page.locator('#generateBtn').click();await page.locator('#reportScreen').waitFor({state:'visible'});assert.equal(await page.locator('#rClientSignature').isVisible(),true);
  await page.waitForFunction(()=>!generateAndSaveRunning);assert.equal(await page.evaluate(async()=>(await dbAll())[0].syncStatus),'pending');
+ await checkReport(page,12);
  await page.locator('#backReport').click();await page.locator('#fieldAgendaScreen').waitFor({state:'visible'});await page.locator('#fieldInspectionRefresh').click();await page.getByRole('button',{name:'Reenviar mesma tentativa',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('#fieldInspectionStatus').textContent.includes('commit response lost'));
  await page.getByRole('button',{name:'Reenviar mesma tentativa',exact:true}).click();await page.getByRole('button',{name:'Editar vistoria',exact:true}).waitFor({state:'visible'});
  const created=await page.evaluate(async()=>{const row=(await dbAll())[0];return {count:(await dbAll()).length,phase:row.syncStatus,revision:row.baseRevision,ops:window.__fieldTest.operations.size,objects:window.__fieldTest.objects.size,posts:window.__fieldTest.storagePosts,private:row.obs,amount:row.valorCobrado};});
- assert.deepEqual(created,{count:1,phase:'synced',revision:1,ops:1,objects:1,posts:1,private:undefined,amount:undefined});
+ assert.deepEqual(created,{count:1,phase:'synced',revision:1,ops:1,objects:2,posts:2,private:undefined,amount:undefined});
  await page.getByRole('button',{name:'Editar vistoria',exact:true}).click();await page.locator('#formScreen').waitFor({state:'visible'});assert.equal(await page.locator('#placas').inputValue(),'12');await page.locator('#nextStep').click();await page.locator('#placas').fill('13');for(let i=0;i<4;i++)await page.locator('#nextStep').click();await page.locator('#generateBtn').click();await page.locator('#reportScreen').waitFor({state:'visible'});await page.waitForFunction(()=>!generateAndSaveRunning);
- assert.equal(await page.locator('#reportScreen').isVisible(),true);assert.equal(await page.evaluate(()=>window.__fieldTest.current.revision),2);assert.equal(await page.evaluate(()=>window.__fieldTest.current.data.placas),13);assert.equal(await page.evaluate(()=>window.__fieldTest.objects.size),1);assert.equal((await page.locator('#reportScreen').innerText()).includes('PRIVATE SERVER NOTE'),false);
- const pdf=await page.pdf({format:'A4'});assert.equal(pdf.subarray(0,4).toString(),'%PDF');
+ assert.equal(await page.locator('#reportScreen').isVisible(),true);assert.equal(await page.evaluate(()=>window.__fieldTest.current.revision),2);assert.equal(await page.evaluate(()=>window.__fieldTest.current.data.placas),13);assert.equal(await page.evaluate(()=>window.__fieldTest.objects.size),2);assert.equal((await page.locator('#reportScreen').innerText()).includes('PRIVATE SERVER NOTE'),false);
+ await checkReport(page,13);
  await page.locator('#backReport').click();await page.locator('#fieldInspectionRefresh').click();await page.getByRole('button',{name:'Editar vistoria',exact:true}).click();await page.locator('#formScreen').waitFor({state:'visible'});await page.locator('#nextStep').click();await page.locator('#placas').fill('14');await page.evaluate(()=>{window.__conflictNext=true;});for(let i=0;i<4;i++)await page.locator('#nextStep').click();await page.locator('#generateBtn').click();await page.locator('#reportScreen').waitFor({state:'visible'});await page.waitForFunction(()=>!generateAndSaveRunning);
  assert.equal(await page.evaluate(async()=>Boolean((await dbAll())[0].fieldIntent)),true);await page.locator('#backReport').click();await page.locator('#fieldInspectionRefresh').click();await page.getByRole('button',{name:'Conferir versão da nuvem',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#fieldInspectionStatus').textContent.includes('Versão atual da nuvem adotada'));
  const recovered=await page.evaluate(async()=>{const row=(await dbAll())[0];return {placas:row.placas,intent:row.fieldIntent,copies:row.fieldAttempts.length,original:row.fieldAttempts[0].intent.p_dados.placas,photo:row.fieldAttempts[0].photos[0].data.startsWith('data:image/jpeg;base64,')};});assert.deepEqual(recovered,{placas:99,intent:null,copies:1,original:14,photo:true});assert.equal(await page.evaluate(()=>window.__fieldTest.current.data.placas),99);
  const downloading=page.waitForEvent('download');await page.getByRole('button',{name:'Baixar cópia local',exact:true}).click();const download=await downloading;const copy=JSON.parse(fs.readFileSync(await download.path(),'utf8'));assert.equal(copy.data.placas,99);assert.equal(copy.attempts[0].intent.p_dados.placas,14);assert.equal(JSON.stringify(copy).includes('PRIVATE SERVER NOTE'),false);assert.equal(JSON.stringify(copy).includes('synthetic-refresh'),false);
  assert.deepEqual(errors,[]);await page.close();
 }console.log('PASS: technical user creates/edits with real form, compresses photo, generates PDF, persists intent before lost response, recovers upload by bytes and retries commit without duplicate; restricted data absent');}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+
+async function checkReport(page,panels){
+ const {execFileSync}=require('node:child_process');
+ const photos=page.locator('#rPhotos img');
+ assert.equal(await photos.count(),2);
+ assert.equal(await page.locator('#rPlacas').textContent(),String(panels));
+ assert.equal(await page.locator('#rCliente').textContent(),'Synthetic field client');
+ await page.emulateMedia({media:'print'});
+ try{
+  await page.evaluate(async()=>{
+   await document.fonts.ready;
+   await Promise.all([...document.querySelectorAll('#rPhotos img,#rClientSignature[src]')].map(img=>img.decode()));
+  });
+  assert.equal(await page.locator('#printBtn').isVisible(),false);
+  assert.equal(await page.locator('#formScreen').isVisible(),false);
+  assert.deepEqual(await photos.evaluateAll(images=>images.map(img=>[img.alt,getComputedStyle(img).objectFit])),
+   [['Antes','contain'],['Depois','contain']]);
+  if(panels===12)assert.ok(await page.locator('#rClientSignature').isVisible());
+  const pdf=await page.pdf({format:'A4',printBackground:true});
+  assert.equal(pdf.subarray(0,4).toString(),'%PDF');
+  const read=(tool,args)=>execFileSync(tool,args,{input:pdf,encoding:'utf8'});
+  const info=read('pdfinfo',['-']);
+  assert.match(info,/Page size:.*A4/);
+  const pages=read('pdftotext',['-layout','-','-']).split('\f').filter(p=>p.trim());
+  assert.equal(pages.length,Number(info.match(/Pages:\s+(\d+)/)[1]),'blank page');
+  const text=pages.join(' ').replace(/\s+/g,' ');
+  assert.match(text,/Relatório de Visita Técnica/);
+  assert.match(text,/Synthetic field client/);
+  assert.ok(text.includes('Quantidade de placas '+panels));
+  assert.doesNotMatch(text,/PRIVATE SERVER NOTE|Arquivo interno|synthetic-refresh|Imprimir \/ Salvar PDF|Valor cobrado/i);
+  const pictures=pages.findIndex(p=>p.includes('Registro fotográfico'));
+  assert.ok(pictures>0);
+  assert.match(pages[pictures],/Antes/);assert.match(pages[pictures],/Depois/);
+  const assets=read('pdfimages',['-list','-']).split('\n').filter(r=>r.trim().startsWith(String(pictures+1)+' '));
+  assert.ok(assets.filter(row=>row.includes('image')).length>=2,'two photos in PDF');
+  console.log('PDF PASS',panels,'panels, A4 pages',pages.length,'photos on page',pictures+1);
+ }finally{await page.emulateMedia({media:'screen'});}
+}
