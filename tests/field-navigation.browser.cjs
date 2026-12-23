@@ -53,6 +53,115 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
    assert.deepEqual(errors,[],'app must initialize without JavaScript errors');
    await page.close();
   }
+  for(const width of [390,1366])await exerciseAgenda(browser,width);
   console.log('PASS: real Chromium mobile viewport; staging/preview entry, offline denial, preserved unit and report origin; synthetic local data only');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function exerciseAgenda(browser,width){
+ const host='candidate.solar-clean-testes-crm.pages.dev';
+ const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'});
+ page.setDefaultTimeout(5000);
+ const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const {randomUUID}=require('node:crypto');
+ try{
+   await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.hostname!==host)return route.abort();
+    const file=path.resolve(decodeURIComponent(url.pathname).replace(/^\//,'')||'index.html');
+    if(!file.startsWith(process.cwd()+path.sep)||!fs.existsSync(file))return route.abort();
+    const type={'.js':'application/javascript','.html':'text/html','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'}[path.extname(file)]||'text/plain';
+    await route.fulfill({body:fs.readFileSync(file),contentType:type});
+   });
+
+  await page.addInitScript(seed=>{window.SCFullAppSyntheticSeed=seed;},{
+   actors:{A:randomUUID(),B:randomUUID()},fixtureId:randomUUID(),noActivation:true,online:true,roles:{A:'gestor'}
+  });
+  await page.goto('https://'+host+'/tests/full-app-draft-sandbox.html');
+  await page.waitForFunction(()=>window.SCOperationalAccessUI?.storageReady());
+  await page.evaluate(async()=>{
+   const original=window.fetch,scopes=new Map();
+   const day='2030-01-31';
+   const event=(cliente,hora,unidade='RS',data=day,status='Agendado')=>({
+    cliente,hora,unidade,data,status,id:crypto.randomUUID(),revision:1,client_key:cliente
+   });
+   const rows=[event('Tarde','15:00'),event('Manha','08:00','RS',day,'Concluído'),
+    event('Sul','10:00','SC'),event('Fevereiro','09:00','RS','2030-02-01'),
+    {...event('Arquivado','07:00'),arquivado_em:'2030-01-01T00:00:00Z'}];
+   window.agendaTest={rows,writes:[]};
+   window.fetch=async(url,options={})=>{
+    const u=new URL(url,location.href),q=u.searchParams,method=options.method||'GET';
+    const id=q.get('id')?.slice(3);
+    if(u.pathname==='/rest/v1/rpc/sc_pode_registrar_contato_cliente')return Response.json(true);
+    if(u.pathname==='/rest/v1/sc_parceiros')return Response.json([]);
+    if(u.pathname==='/rest/v1/sc_clientes_escopos'){
+     if(method==='POST'){const v=JSON.parse(options.body);scopes.set(v.id,v);return Response.json([v]);}
+     return Response.json(scopes.has(id)?[scopes.get(id)]:[]);
+    }
+    if(u.pathname!=='/rest/v1/agenda_eventos')return original(url,options);
+    if(method==='GET')return Response.json(rows.filter(r=>!id||r.id===id).slice(Number(q.get('offset'))).map(r=>({...r,escopo:scopes.get(r.sc_escopo_id)})));
+    const payload=JSON.parse(options.body);
+    window.agendaTest.writes.push(method);
+    if(method==='POST'){
+     const created={...payload,revision:1};rows.push(created);return Response.json([created],{status:201});
+    }
+    const prev=rows.find(r=>r.id===id);
+    if(method!=='PATCH'||!prev||prev.arquivado_em||q.get('revision')!=='eq.'+prev.revision||q.get('arquivado_em')!=='is.null')return Response.json([]);
+    Object.assign(prev,payload,{revision:prev.revision+1});
+    return Response.json([prev]);
+   };
+   await dbAdd({cliente:'Ensaio Agenda',cidade:'Sintetica',syncStatus:'synced',serviceContext:{unit:'RS',partnerId:null}});
+   document.querySelector('#agendaDateFilter').value=day;
+   localStorage.setItem('solarCleanAgendaUnitPreference','RS');
+  });
+  const by=id=>page.locator('#'+id);
+  const list=async names=>{
+   try{await page.waitForFunction(expected=>{
+    const cards=[...document.querySelectorAll('#agendaList .agenda-card .agenda-head b')];
+    return cards.length===expected.length&&cards.every((c,i)=>c.textContent.includes(expected[i]));
+   },names);}catch(e){console.error('Agenda fixture',names,await by('agendaStatusMsg').textContent(),await by('agendaList').innerText());throw e;}
+  };
+  await by('agendaBtn').click();
+  await by('legacyAgendaFromField').click();
+  await by('agendaScreen').waitFor({state:'visible'});
+  await list(['Manha','Tarde']);
+  await by('agendaStatusFilter').selectOption('Concluído');await list(['Manha']);
+  await by('agendaStatusFilter').selectOption('');await list(['Manha','Tarde']);
+  await by('agendaUnitFilter').selectOption('SC');await list(['Sul']);
+  await by('agendaUnitFilter').selectOption('RS');await list(['Manha','Tarde']);
+  await by('agendaNextDay').click();await list(['Fevereiro']);
+  await by('agendaPrevDay').click();await list(['Manha','Tarde']);
+  await by('agendaSave').click();
+  assert.match(await by('agendaStatusMsg').innerText(),/Selecione ou cadastre/);
+  const key=await page.locator('#agendaClient option').filter({hasText:'Ensaio Agenda'}).first().getAttribute('value');
+  await by('agendaClient').selectOption(key);
+  await by('agendaDate').fill('2030-01-31');
+  await by('agendaTime').fill('11:00');
+  await by('agendaOrigin').selectOption('particular');
+  await by('agendaSave').click();
+  await list(['Manha','Ensaio Agenda','Tarde']);
+  assert.match(await by('agendaStatusMsg').innerText(),/sincronizado/);
+  await by('agendaOriginFilter').selectOption('particular');await list(['Ensaio Agenda']);
+  const card=page.locator('#agendaList .agenda-card').filter({hasText:'Ensaio Agenda'});
+  await card.locator('[data-agenda-edit]').click();
+  assert.equal(await by('agendaUnit').isDisabled(),true);
+  assert.equal(await by('agendaOrigin').isDisabled(),true);
+  await by('agendaTime').fill('12:30');
+  await by('agendaSave').click();
+  await card.getByText(/12:30.*Ensaio Agenda/).first().waitFor({state:'visible'});
+  await card.locator('[data-agenda-status]').click();
+  await card.getByText('Em deslocamento',{exact:true}).first().waitFor({state:'visible'});
+  await card.locator('[data-agenda-delete]').click();
+  await list([]);
+  await by('agendaOriginFilter').selectOption('');await list(['Manha','Tarde']);
+  const result=await page.evaluate(()=>({writes:agendaTest.writes,records:agendaTest.rows.filter(r=>r.cliente==='Ensaio Agenda')}));
+  assert.deepEqual(result.writes,['POST','PATCH','PATCH','PATCH']);
+  assert.equal(result.records.length,1);
+  const [record]=result.records;
+  assert.ok(record.arquivado_em);
+  assert.deepEqual([record.unidade,record.data,record.hora,record.status,record.revision],['RS','2030-01-31','12:30','Em deslocamento',4]);
+  assert.deepEqual(errors,[]);
+  console.log('AGENDA PASS',width,'filters, month boundary, creation, edit, status, archive, no duplicate');
+ }finally{await page.close();}
+}
