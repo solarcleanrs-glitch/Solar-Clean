@@ -2077,7 +2077,7 @@ let lastAutoSyncAt=0;
 async function autoSync(reason='automática'){
   if(autoSyncRunning || !navigator.onLine || !cloudReady()) return false;
   // Evita chamadas duplicadas disparadas quase ao mesmo tempo por foco/visibilidade/timer.
-  if(Date.now()-lastAutoSyncAt<5000) return false;
+  if(reason!=='conexão restaurada'&&Date.now()-lastAutoSyncAt<5000) return false;
   autoSyncRunning=true;
   lastAutoSyncAt=Date.now();
   try{
@@ -4410,7 +4410,15 @@ async function syncAgendaOnly(){
 }
 $('#syncAgendaOnly').onclick=syncAgendaOnly;
 $('#historySearch').oninput=renderHistory; $('#crmSearch').oninput=renderCrm; $('#crmFilter').onchange=renderCrm; $('#crmCommercialFilter').onchange=renderCrm; $('#clearSearch').onclick=()=>{$('#historySearch').value='';renderHistory()}; $('#exportBackup').onclick=exportBackup; $('#adminSearch').oninput=renderAdmin; $('#adminCity').oninput=renderAdmin; $('#adminTechFilter').onchange=renderAdmin;
-window.addEventListener('online',()=>{autoSync('conexão restaurada')});
+window.addEventListener('online',async()=>{
+  const ui=window.SCOperationalAccessUI;
+  if(ui){
+    // Só retomar a fila da conta cuja autorização acabou de ser confirmada.
+    const profile=await ui.refresh();
+    if(!profile||ui.current()!==profile||!ui.storageReady()||!navigator.onLine)return;
+  }
+  await autoSync('conexão restaurada');
+});
 window.addEventListener('storage',event=>{if(['solarCleanAccessToken','solarCleanRefreshToken','solarCleanTech','solarCleanCompany','solarCleanScopedOperationalEnabled:v1:zzphucuiqhzrilrddxnf'].includes(event.key)||event.key===null){clearScopedCrmView();handleAppDraftExternalChange();updateLoggedUser();}});
 window.addEventListener('beforeunload',event=>{if(appDraftQuarantined){event.preventDefault();event.returnValue='';}});
 window.addEventListener('focus',()=>{autoSync('retorno ao app')});

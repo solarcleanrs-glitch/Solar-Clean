@@ -25,10 +25,36 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>navigator.serviceWorker.controller);
   assert.equal(await page.evaluate(()=>fetch('/logo.png').then(r=>r.text())),'old:/logo.png');
   assert.equal(await page.evaluate(()=>fetch('/api/private').then(r=>r.json()).then(x=>x.synthetic)),'private-old');
+  // Persist a local, unsent item independently of the static asset cache.
+  await page.evaluate(async()=>{
+   localStorage.setItem('fixture-agenda',JSON.stringify({id:17,status:'pending'}));
+   await new Promise((resolve,reject)=>{
+    const open=indexedDB.open('offline-release-test',1);
+    open.onupgradeneeded=()=>open.result.createObjectStore('visits');
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+     const db=open.result,tx=db.transaction('visits','readwrite');
+     tx.objectStore('visits').put({status:'pending',photo:new Uint8Array([9,17,42])},1);
+     tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>reject(tx.error);
+    };
+   });
+  });
+  const verifyQueue=async()=>assert.deepEqual(await page.evaluate(async()=>{
+   const row=await new Promise((resolve,reject)=>{
+    const open=indexedDB.open('offline-release-test');
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+     const db=open.result,get=db.transaction('visits').objectStore('visits').get(1);
+     get.onsuccess=()=>{db.close();resolve(get.result);};get.onerror=()=>reject(get.error);
+    };
+   });
+   return [JSON.parse(localStorage.getItem('fixture-agenda')),row.status,[...row.photo]];
+  }),[{id:17,status:'pending'},'pending',[9,17,42]]);
   await ctx.setOffline(true);
   await page.goto(url+'/index.html?launch=offline');assert.equal(await page.title(),'old');
   assert.equal(await page.evaluate(()=>fetch('/logo.png').then(r=>r.text())),'old:/logo.png');
   assert.equal(await page.evaluate(()=>fetch('/api/private').then(()=>false,()=>true)),true);
+  await verifyQueue();
   await ctx.setOffline(false);assert.equal(apiRequests,1);
   assert.equal(await page.evaluate(async()=>Boolean(await caches.match('/api/private'))),false);
   rev='next';
@@ -42,6 +68,8 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(async()=>{const reg=await navigator.serviceWorker.getRegistration();return !!reg?.active&&!reg.waiting&&!!navigator.serviceWorker.controller;});
   await page.reload();assert.equal(await page.title(),'next');
   assert.equal(await page.evaluate(()=>fetch('/logo.png').then(r=>r.text())),'next:/logo.png');
+  await verifyQueue();
+  console.log('OFFLINE PASS: pending localStorage and IndexedDB bytes survive offline reload and waiting worker activation');
   const keys=await page.evaluate(()=>caches.keys());assert.ok(keys.includes(nextCache));assert.ok(!keys.includes(oldCache));assert.ok(keys.includes('unrelated-cache'));
   assert.equal(await page.evaluate(()=>caches.match('/unrelated').then(r=>r.text())),'preserve');
   await page.evaluate(async(name)=>{await (await caches.open(name)).delete('/logo.png');},nextCache);
