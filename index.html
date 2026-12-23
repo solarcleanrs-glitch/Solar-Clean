@@ -4029,6 +4029,13 @@ $('#historyBtn').onclick=async()=>{await renderHistory();show('historyScreen')};
 $('#crmBtn').onclick=async()=>{await renderCrm();show('crmScreen')};
 $('#agendaBtn').onclick=async()=>{await renderAgenda();show('agendaScreen')};
 $('#adminBtn').onclick=async()=>{await renderAdmin();show('adminScreen')};
+$('#techEmail').addEventListener('input',()=>{
+  const previous=currentTech();
+  if(appDraftEnabled()&&previous&&$('#techEmail').value.trim().toLowerCase()!==String(previous.email||'').toLowerCase()){
+    if($('#techName').value===activeTechnician())$('#techName').value='';
+    clearTechSignaturePad(true);
+  }
+});
 $('#loginBtn').onclick=()=>{
   const t=currentTech();
   $('#techName').value=t?activeTechnician():'';
@@ -4067,7 +4074,7 @@ if(techSigCanvas){
 }
 $('#clearTechSignature').onclick=()=>clearTechSignaturePad(true);
 setTimeout(prepareSignatureCanvas,0);
-$('#generateBtn').onclick=generateAndSave; $('#printBtn').onclick=()=>{try{if(typeof currentReportSessionGuard==='function')currentReportSessionGuard();if([...document.querySelectorAll('#report img[src]')].some(i=>!i.complete||!i.naturalWidth))throw Error('Aguarde o carregamento das imagens antes de imprimir.');window.print();}catch(e){alert(e.message);}};
+$('#generateBtn').onclick=generateAndSave; $('#printBtn').onclick=()=>{try{if([...document.querySelectorAll('#report img[src]')].some(i=>!i.complete||!i.naturalWidth))throw Error('Aguarde o carregamento das imagens antes de imprimir.');if(typeof currentReportSessionGuard==='function')currentReportSessionGuard();window.print();}catch(e){alert(e.message);}};
 $('#saveCompany').onclick=saveCompany; $('#useLocalTech').onclick=()=>{
   if(appDraftEnabled()){$('#loginStatus').textContent='Com armazenamento por conta, entre com e-mail e senha na nuvem.';return;}
   const name=$('#techName').value.trim();
