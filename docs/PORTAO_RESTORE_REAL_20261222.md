@@ -55,3 +55,11 @@ Execução local informada pelo operador com postgres:17-alpine, supabase/gotrue
 O mesmo caminho com o papel anon retornou HTTP 400 (NoSuchKey, Object not found), sem entregar o arquivo. Os três papéis testados tinham USAGE no schema, SELECT no bucket e SELECT/INSERT na tabela de objetos. A política sintética de leitura permitia acesso a qualquer usuário autenticado do bucket de teste. O ensaio não verificou escrita anônima nem separação entre usuários.
 
 **Portão fechado.** O teste valida a integração básica com dados sintéticos. Ainda não comprova login com contas restauradas, recuperação da foto original pela API ou aplicação das políticas do Solar Clean. O banco sc_restore não participou deste ensaio.
+
+### Segundo ensaio sintético — dois usuários e política por proprietário
+
+Duas identidades distintas autenticadas. Cada uma enviou e recuperou o próprio arquivo com conteúdo idêntico (HTTP 200). As duas leituras cruzadas e as duas leituras anônimas retornaram HTTP 400 NoSuchKey. A tentativa de escrita anônima retornou HTTP 400 AccessDenied com indicação de RLS. A contagem final no bucket foi de dois objetos. Resultado restrito à política sintética por proprietário.
+
+**Diferença em relação ao snapshot.** Na leitura direta de storage.objects para vistoria-media, as políticas permissivas de SELECT consultam public.crm_usuarios e a política restritiva sc_vistoria_media_gestor_provisorio exige public.sc_is_manager(). Essa função verifica o papel gestor ativo em public.sc_acessos. A análise agregada do backup local encontrou uma das duas contas com ambos os vínculos. Isso não comprova acesso efetivo pela API.
+
+O próximo ensaio deve distinguir gestor ativo com vínculo CRM, gestor sem vínculo, membro CRM sem papel de gestor ativo e visitante anônimo. Verificar a visibilidade do vínculo sob RLS e a leitura do mesmo objeto em cada caso. Preservar a configuração do snapshot. O portão permanece fechado.
